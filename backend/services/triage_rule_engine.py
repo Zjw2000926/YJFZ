@@ -4,7 +4,9 @@ from typing import Any
 
 from services.triage_rules.engine import evaluate as evaluate_rules
 from services.triage_rules.models import LEVEL_RANK
-from services.triage_follow_up import score_follow_up_decisions
+from services.triage_follow_up import score_follow_up_decisions, selected_reassessment_interval
+from services.triage_reassessment import has_reassessment_evidence
+from services.feedback_evidence import normalize_feedback_text
 
 
 def evaluate_minimum_triage_level(case_data: dict[str, Any], record: dict[str, Any]) -> dict[str, Any]:
@@ -35,11 +37,13 @@ def map_to_esi_or_ctas(level: str) -> dict[str, int]:
 
 
 def generate_rule_basis(case_data: dict[str, Any], record: dict[str, Any]) -> str:
-    feedback = case_data.get("dynamic_feedback") or {}
+    feedback = case_data.get("dynamic_feedback") or case_data.get("feedback") or {}
     if feedback.get("reason_for_triage_level"):
-        return feedback["reason_for_triage_level"]
+        return normalize_feedback_text(feedback["reason_for_triage_level"])
     standard = case_data.get("standard_answer") or {}
-    return standard.get("triage_basis") or standard.get("reason_for_triage_level") or ""
+    return normalize_feedback_text(
+        standard.get("triage_basis") or standard.get("reason_for_triage_level") or ""
+    )
 
 
 def detect_serious_errors(case_data: dict[str, Any], record: dict[str, Any]) -> dict[str, Any]:
@@ -65,8 +69,8 @@ def detect_serious_errors(case_data: dict[str, Any], record: dict[str, Any]) -> 
         errors.append(_error("LEVEL2_TO_IV", "Ⅱ级高危患者被判为Ⅳ级", True))
 
     triggered_det = [e for e in state.get("timeline_events", []) if e.get("triggered") and _event_indicates_deterioration(e)]
-    det_minute = min([int(e.get("scheduled_minute") or 0) for e in triggered_det], default=None)
-    reassessed = bool(state.get("reassessment_completed")) or any(a.get("action_type") == "reassess" for a in record.get("student_actions", []))
+    det_minute = max([int(e.get("scheduled_minute") or 0) for e in triggered_det], default=None)
+    reassessed = has_reassessment_evidence(record, det_minute)
     upgraded = bool(student_initial and student_final and LEVEL_RANK.get(student_final, 4) < LEVEL_RANK.get(student_initial, 4))
     reaches_standard_final = bool(student_final and LEVEL_RANK.get(student_final, 4) <= LEVEL_RANK.get(standard_final, 4))
     timely_notification = _timely_doctor_notification(record, det_minute)
@@ -89,7 +93,7 @@ def detect_serious_errors(case_data: dict[str, Any], record: dict[str, Any]) -> 
             errors.append(_error(code, message, critical, deduction))
         elif code == "T30_VITALS_NOT_REMEASURED" and triggered_det and not _has_vital_log_after(vital_log, det_minute):
             errors.append(_error(code, message, False, deduction or 15))
-        elif code == "NO_REASSESSMENT_TIME_SET" and not any(d.get("reassessment_minutes") for d in triage_decisions if d.get("decision_type") == "initial"):
+        elif code == "NO_REASSESSMENT_TIME_SET" and selected_reassessment_interval(record) is None:
             errors.append(_error(code, message, False, deduction or 8))
 
     if triggered_det and LEVEL_RANK.get(standard_final or "", 4) <= 2 and not timely_notification:

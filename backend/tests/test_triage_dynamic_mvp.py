@@ -28,7 +28,7 @@ def test_dynamic_case_schema_valid():
     """MVP 病例结构校验"""
     import json
     from pathlib import Path
-    p = Path("triage_data/cases_dynamic/TRIAGE-DYN-RLQ-001.json")
+    p = Path(__file__).resolve().parents[1] / "triage_data" / "cases_dynamic" / "TRIAGE-DYN-RLQ-001.json"
     assert p.exists(), "病例文件不存在"
     data = json.loads(p.read_text(encoding="utf-8"))
     assert data["is_dynamic"] is True

@@ -14,6 +14,7 @@ import LoadingState from "../../components/ui/LoadingState";
 import EmptyState from "../../components/ui/EmptyState";
 import { useToast } from "../../components/useToast";
 import {
+  getApiErrorMessage,
   getTriageStatsOverview, getAllTriageRecords, getTriageCases, getTriageCohorts, createTriageCohort,
   getTriageTasks, createTriageTask, deleteTriageTask, bulkDeleteTriageTasks, bulkDeleteTriageCohorts,
   releaseTriageTaskResults,
@@ -28,7 +29,9 @@ import {
 
 const MODES = { practice: "练习", exam: "考核", osce: "OSCE" };
 const REVIEW_ST = { draft: "草稿", pending: "审核中", pending_review: "待审核", approved: "已通过", rejected: "已拒绝", archived: "已归档" };
+const PASS_STATUS_LABELS = { excellent: "优秀", good: "良好", pass: "合格", fail: "不合格" };
 const PAGE_SIZE_OPTIONS = [10, 20, 50];
+const CHART_GRID_COLUMNS = "repeat(auto-fit, minmax(min(100%, 400px), 1fr))";
 const TAB_DATA_KEYS = {
   overview: ["stats"],
   cohorts: ["cohorts", "users"],
@@ -39,6 +42,19 @@ const TAB_DATA_KEYS = {
   analytics: ["stats"],
   export: ["records", "tasks"],
 };
+
+function asArray(value) {
+  return Array.isArray(value) ? value : [];
+}
+
+function percent(value) {
+  return `${Math.round((Number(value) || 0) * 100)}%`;
+}
+
+function dashboardScore(stats) {
+  if (!stats || !Number(stats.scored_records || 0)) return "-";
+  return stats.avg_score ?? 0;
+}
 
 function usePagination(items, initialPageSize = 10) {
   const [page, setPage] = useState(1);
@@ -116,7 +132,7 @@ function BulkActionBar({ selectedCount, pageTotal, allPageSelected, onTogglePage
 }
 
 export default function TriageAdmin({ user, onLogout }) {
-  const [activeTab, setActiveTab] = useState("overview");
+  const [activeTab, setActiveTab] = useState(() => user?.role === "reviewer" ? "cases" : "overview");
   const [stats, setStats] = useState(null);
   const [records, setRecords] = useState([]);
   const [cases, setCases] = useState([]);
@@ -126,8 +142,16 @@ export default function TriageAdmin({ user, onLogout }) {
   const [users, setUsers] = useState([]);
   const [loaded, setLoaded] = useState({});
   const [sectionLoading, setSectionLoading] = useState({});
+  const [loadErrors, setLoadErrors] = useState({});
   const inFlightRef = useRef({});
   const toast = useToast();
+  const isReviewer = user?.role === "reviewer";
+  const canReviewCases = user?.role === "reviewer" || user?.role === "admin";
+  const managementSubtitle = isReviewer
+    ? "审核员端 — 病例审核与专家复核"
+    : user?.role === "admin"
+      ? "管理端 — 教学管理、审核与数据分析"
+      : "教师端 — 教学管理与数据分析";
 
   const loadData = useCallback(async (key, force = false) => {
     if (!force && loaded[key]) return;
@@ -150,7 +174,9 @@ export default function TriageAdmin({ user, onLogout }) {
     inFlightRef.current[key] = request;
     try {
       await request;
+      setLoadErrors((prev) => ({ ...prev, [key]: "" }));
     } catch {
+      setLoadErrors((prev) => ({ ...prev, [key]: "数据加载失败，请检查账号权限或稍后重试。" }));
       toast.error("加载数据失败");
     } finally {
       delete inFlightRef.current[key];
@@ -158,10 +184,32 @@ export default function TriageAdmin({ user, onLogout }) {
     }
   }, [loaded, toast]);
 
+  const tabs = useMemo(() => {
+    const auditTabs = [
+      { key: "cases", label: "病例库", count: loaded.cases ? cases.length : null },
+      { key: "reviews", label: "专家复核", count: loaded.reviews ? reviews.length : null },
+    ];
+    if (isReviewer) return auditTabs;
+    return [
+      { key: "overview", label: user?.role === "admin" ? "管理首页" : "教师首页" },
+      { key: "cohorts", label: "班级管理", count: loaded.cohorts ? cohorts.length : null },
+      { key: "cases", label: "病例库", count: loaded.cases ? cases.length : null },
+      { key: "tasks", label: "任务发布", count: loaded.tasks ? tasks.length : null },
+      { key: "records", label: "成绩报告", count: loaded.records ? records.length : null },
+      { key: "reviews", label: "专家复核", count: loaded.reviews ? reviews.length : null },
+      { key: "analytics", label: "数据看板" },
+      { key: "export", label: "导出" },
+    ];
+  }, [cases.length, cohorts.length, isReviewer, loaded.cases, loaded.cohorts, loaded.records, loaded.reviews, loaded.tasks, records.length, reviews.length, tasks.length, user?.role]);
+
+  const effectiveActiveTab = tabs.some((tab) => tab.key === activeTab)
+    ? activeTab
+    : (tabs[0]?.key || "cases");
+
   useEffect(() => {
-    const keys = TAB_DATA_KEYS[activeTab] || [];
+    const keys = TAB_DATA_KEYS[effectiveActiveTab] || [];
     keys.forEach((key) => loadData(key));
-  }, [activeTab, loadData]);
+  }, [effectiveActiveTab, loadData]);
 
   const refresh = useCallback((key) => {
     return loadData(key, true);
@@ -169,56 +217,63 @@ export default function TriageAdmin({ user, onLogout }) {
 
   const isInitialLoading = (...keys) => keys.some((key) => sectionLoading[key] && !loaded[key]);
 
-  const tabs = [
-    { key: "overview", label: "教师首页" },
-    { key: "cohorts", label: "班级管理", count: loaded.cohorts ? cohorts.length : null },
-    { key: "cases", label: "病例库", count: loaded.cases ? cases.length : null },
-    { key: "tasks", label: "任务发布", count: loaded.tasks ? tasks.length : null },
-    { key: "records", label: "成绩报告", count: loaded.records ? records.length : null },
-    { key: "reviews", label: "专家复核", count: loaded.reviews ? reviews.length : null },
-    { key: "analytics", label: "数据看板" },
-    { key: "export", label: "导出" },
-  ];
-
   return (
     <Layout user={user} onLogout={onLogout}>
-      <PageHeader title="预检分诊管理" subtitle="教师端 — 教学管理与数据分析" backTo="/triage" />
+      <PageHeader title="预检分诊管理" subtitle={managementSubtitle} backTo="/triage" />
       <div style={{ background: "#fef2f2", border: "1px solid #fecaca", borderRadius: 8, padding: 10, marginBottom: 12, fontSize: "0.78rem", color: "#991b1b" }}>
         本系统仅用于护理教育训练，不用于真实临床分诊或诊疗决策。
       </div>
-      <Tabs tabs={tabs} activeTab={activeTab} onChange={setActiveTab} />
+      <Tabs tabs={tabs} activeTab={effectiveActiveTab} onChange={setActiveTab} />
       <div style={{ marginTop: 16 }}>
-        {activeTab === "overview" && (isInitialLoading("stats") ? <LoadingState /> : <OverviewTab stats={stats} />)}
-        {activeTab === "tasks" && (isInitialLoading("tasks", "cohorts", "cases") ? <LoadingState /> : <TasksTab tasks={tasks} cohorts={cohorts} cases={cases} refresh={() => refresh("tasks")} toast={toast} />)}
-        {activeTab === "records" && (isInitialLoading("records") ? <LoadingState /> : <RecordsTab records={records} refresh={() => refresh("records")} toast={toast} />)}
-        {activeTab === "cohorts" && (isInitialLoading("cohorts", "users") ? <LoadingState /> : <CohortsTab cohorts={cohorts} users={users} refresh={() => { refresh("cohorts"); refresh("users"); }} toast={toast} />)}
-        {activeTab === "cases" && (isInitialLoading("cases", "reviews") ? <LoadingState /> : <CasesTab cases={cases} reviews={reviews} refresh={() => { refresh("cases"); refresh("reviews"); }} toast={toast} />)}
-        {activeTab === "reviews" && (isInitialLoading("reviews") ? <LoadingState /> : <ReviewsTab reviews={reviews} cases={cases} refresh={() => refresh("reviews")} toast={toast} />)}
-        {activeTab === "scenarios" && <ScenariosTab />}
-        {activeTab === "analytics" && (isInitialLoading("stats") ? <LoadingState /> : <AnalyticsTab stats={stats} />)}
-        {activeTab === "export" && (isInitialLoading("records", "tasks") ? <LoadingState /> : <ExportTab records={records} tasks={tasks} />)}
+        {effectiveActiveTab === "overview" && (isInitialLoading("stats") ? <LoadingState /> : <OverviewTab stats={stats} error={loadErrors.stats} onRetry={() => refresh("stats")} />)}
+        {effectiveActiveTab === "tasks" && (isInitialLoading("tasks", "cohorts", "cases") ? <LoadingState /> : <TasksTab tasks={tasks} cohorts={cohorts} cases={cases} refresh={() => refresh("tasks")} toast={toast} />)}
+        {effectiveActiveTab === "records" && (isInitialLoading("records") ? <LoadingState /> : <RecordsTab records={records} refresh={() => refresh("records")} toast={toast} />)}
+        {effectiveActiveTab === "cohorts" && (isInitialLoading("cohorts", "users") ? <LoadingState /> : <CohortsTab cohorts={cohorts} users={users} refresh={() => { refresh("cohorts"); refresh("users"); }} toast={toast} />)}
+        {effectiveActiveTab === "cases" && (isInitialLoading("cases", "reviews") ? <LoadingState /> : <CasesTab cases={cases} reviews={reviews} refresh={() => { refresh("cases"); refresh("reviews"); }} toast={toast} canReview={canReviewCases} />)}
+        {effectiveActiveTab === "reviews" && (isInitialLoading("reviews") ? <LoadingState /> : <ReviewsTab reviews={reviews} cases={cases} refresh={() => refresh("reviews")} toast={toast} canReview={canReviewCases} />)}
+        {effectiveActiveTab === "scenarios" && <ScenariosTab />}
+        {effectiveActiveTab === "analytics" && (isInitialLoading("stats") ? <LoadingState /> : <AnalyticsTab stats={stats} />)}
+        {effectiveActiveTab === "export" && (isInitialLoading("records", "tasks") ? <LoadingState /> : <ExportTab records={records} tasks={tasks} />)}
       </div>
     </Layout>
   );
 }
 
-function OverviewTab({ stats }) {
+function OverviewTab({ stats, error, onRetry }) {
+  if (error) {
+    return (
+      <Card title="教师首页加载失败">
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
+          <div>
+            <div style={{ fontWeight: 700, color: "#991b1b", marginBottom: 4 }}>无法加载教师首页统计</div>
+            <div style={{ fontSize: "0.82rem", color: "#6b7280" }}>{error}</div>
+          </div>
+          <Button size="sm" onClick={onRetry}>重新加载</Button>
+        </div>
+      </Card>
+    );
+  }
   if (!stats) return <EmptyState title="暂无数据" />;
+  const recentTrend = asArray(stats.recent_trend);
+  const passDistribution = asArray(stats.pass_distribution)
+    .filter((item) => Number(item.value || 0) > 0)
+    .map((item) => ({ ...item, name: PASS_STATUS_LABELS[item.name] || item.name }));
+  const passDistributionTotal = passDistribution.reduce((sum, item) => sum + Number(item.value || 0), 0);
   return (
     <div>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(160px, 1fr))", gap: 10, marginBottom: 16 }}>
         <StatCard value={stats.total_records || 0} label="训练总次数" color="blue" />
-        <StatCard value={stats.avg_score || "-"} label="平均分" color="teal" />
-        <StatCard value={`${Math.round((stats.triage_accuracy || 0) * 100)}%`} label="分诊准确率" color="green" />
-        <StatCard value={`${Math.round((stats.under_triage_rate || 0) * 100)}%`} label="低估分诊率" color="red" />
-        <StatCard value={`${Math.round((stats.reassessment_rate || 0) * 100)}%`} label="复评完成率" color="amber" />
-        <StatCard value={`${Math.round((stats.critical_recognition_rate || 0) * 100)}%`} label="危重症识别率" color="green" />
+        <StatCard value={dashboardScore(stats)} label="平均分" color="teal" />
+        <StatCard value={percent(stats.triage_accuracy)} label="分诊准确率" color="green" />
+        <StatCard value={percent(stats.under_triage_rate)} label="低估分诊率" color="red" />
+        <StatCard value={percent(stats.reassessment_rate)} label="复评完成率" color="amber" />
+        <StatCard value={percent(stats.critical_recognition_rate)} label="危重症识别率" color="green" />
       </div>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(400px, 1fr))", gap: 12 }}>
+      <div style={{ display: "grid", gridTemplateColumns: CHART_GRID_COLUMNS, gap: 12 }}>
         <Card title="训练趋势 (次数 & 平均分)">
-          {stats.recent_trend?.length > 0 ? (
+          {recentTrend.length > 0 ? (
             <ResponsiveContainer width="100%" height={250}>
-              <ComposedChart data={stats.recent_trend.slice(-14)}>
+              <ComposedChart data={recentTrend.slice(-14)}>
                 <CartesianGrid strokeDasharray="3 3" />
                 <XAxis dataKey="date" tick={{ fontSize: 11 }} />
                 <YAxis yAxisId="left" tick={{ fontSize: 11 }} />
@@ -232,11 +287,11 @@ function OverviewTab({ stats }) {
           ) : <EmptyState title="暂无趋势" />}
         </Card>
         <Card title="分诊表现占比">
-          {stats.pass_distribution ? (
+          {passDistributionTotal > 0 ? (
             <ResponsiveContainer width="100%" height={250}>
               <PieChart>
-                <Pie data={stats.pass_distribution} dataKey="value" nameKey="name" cx="50%" cy="50%" outerRadius={80} label>
-                  {stats.pass_distribution.map((_, i) => (
+                <Pie data={passDistribution} dataKey="value" nameKey="name" cx="50%" cy="50%" outerRadius={80} label>
+                  {passDistribution.map((_, i) => (
                     <Cell key={i} fill={["#16a34a", "#2563eb", "#d97706", "#dc2626"][i % 4]} />
                   ))}
                 </Pie>
@@ -352,7 +407,7 @@ function TasksTab({ tasks, cohorts, cases, refresh, toast }) {
       toast.success("任务发布设置已更新");
       await refresh();
     } catch (err) {
-      toast.error(err.response?.data?.detail || "更新发布设置失败");
+      toast.error(getApiErrorMessage(err, "更新发布设置失败"));
     }
   };
 
@@ -501,7 +556,7 @@ function RecordsTab({ records, refresh, toast }) {
   const openPrintableReport = async (fetcher, label) => {
     const popup = window.open("", "_blank");
     if (popup) {
-      popup.document.write("<!doctype html><meta charset='utf-8'><title>正在生成报告</title><p style='font-family:sans-serif'>正在生成PDF打印页...</p>");
+      popup.document.write("<!doctype html><meta charset='utf-8'><title>正在生成报告</title><p style='font-family:sans-serif'>正在生成完整报告打印页...</p>");
       popup.document.close();
     }
     setExportingPdf(true);
@@ -515,10 +570,10 @@ function RecordsTab({ records, refresh, toast }) {
         window.open(url, "_blank");
       }
       setTimeout(() => URL.revokeObjectURL(url), 60000);
-      toast.success(`${label}已打开，请在打印窗口选择另存为PDF`);
+      toast.success(`${label}已打开，可在打印窗口选择另存为PDF`);
     } catch (err) {
       if (popup) popup.close();
-      toast.error(err.response?.data?.detail || "导出PDF失败");
+      toast.error(getApiErrorMessage(err, "打开报告打印页失败"));
     } finally {
       setExportingPdf(false);
     }
@@ -526,7 +581,7 @@ function RecordsTab({ records, refresh, toast }) {
 
   const handleExportPdf = (id) => {
     if (!id) return;
-    openPrintableReport(() => exportTriageRecordPdf(id), "成绩报告PDF");
+    openPrintableReport(() => exportTriageRecordPdf(id), "成绩报告打印页");
   };
 
   const handleBulkExportPdf = () => {
@@ -535,7 +590,7 @@ function RecordsTab({ records, refresh, toast }) {
       toast.warning("请先选择要导出的成绩报告");
       return;
     }
-    openPrintableReport(() => exportTriageRecordsPdf(ids), `${ids.length}份成绩报告PDF`);
+    openPrintableReport(() => exportTriageRecordsPdf(ids), `${ids.length}份成绩报告打印页`);
   };
 
   const cols = [
@@ -551,7 +606,7 @@ function RecordsTab({ records, refresh, toast }) {
     { key: "actions", label: "报告", width: 190, render: (_, r) => (
       <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
         <Button size="sm" variant="outline" onClick={() => navigate(`/triage/record/${r.id}`)}>查看</Button>
-        <Button size="sm" variant="outline" disabled={exportingPdf} onClick={() => handleExportPdf(r.id)}>导出PDF</Button>
+        <Button size="sm" variant="outline" disabled={exportingPdf} onClick={() => handleExportPdf(r.id)}>打开PDF打印页</Button>
         <Button size="sm" variant="danger" onClick={() => handleSingleDelete(r.id)}>删除</Button>
       </div>
     )},
@@ -568,7 +623,7 @@ function RecordsTab({ records, refresh, toast }) {
         deleteLabel="批量删除报告"
         extraActions={
           <Button size="sm" variant="outline" disabled={selectedRecordIds.length === 0 || exportingPdf} onClick={handleBulkExportPdf}>
-            {exportingPdf ? "生成中..." : "批量导出PDF"}
+            {exportingPdf ? "生成中..." : "批量打开PDF打印页"}
           </Button>
         }
       />
@@ -686,7 +741,7 @@ function CohortsTab({ cohorts, users, refresh, toast }) {
   );
 }
 
-function CasesTab({ cases, reviews, refresh, toast }) {
+function CasesTab({ cases, reviews, refresh, toast, canReview }) {
   const [detail, setDetail] = useState({ open: false, loading: false, caseData: null });
   const [reviewComment, setReviewComment] = useState("");
   const statusMap = {};
@@ -702,7 +757,7 @@ function CasesTab({ cases, reviews, refresh, toast }) {
           caseData: prev.caseData ? { ...prev.caseData, review: { ...(prev.caseData.review || {}), status, comment, review_comments: comment } } : prev.caseData,
         }));
       }
-    } catch { toast.error("失败"); }
+    } catch (err) { toast.error(getApiErrorMessage(err, "病例审核操作失败")); }
   };
   const openDetail = async (caseId) => {
     setDetail({ open: true, loading: true, caseData: null });
@@ -721,17 +776,26 @@ function CasesTab({ cases, reviews, refresh, toast }) {
     { key: "external_id", label: "ID", width: 90 },
     { key: "display_name", label: "名称", width: 140 },
     { key: "difficulty", label: "难度", width: 45, render: (v) => <Badge variant={v >= 3 ? "danger" : "success"}>{v}</Badge> },
-    { key: "review_status", label: "审核", width: 60, render: (_, r) => {
+    { key: "review_status", label: "审核状态", width: 72, render: (_, r) => {
       const s = statusMap[r.external_id] || r.review_status || "draft";
       return <Badge variant={s === "approved" ? "success" : s === "rejected" ? "danger" : "warning"}>{REVIEW_ST[s]}</Badge>;
     }},
-    { key: "actions", label: "操作", width: 80, render: (_, r) => (
-      <div style={{ display: "flex", gap: 4 }}>
-        <Button size="sm" variant="outline" onClick={() => openDetail(r.external_id)}>详情</Button>
-        <Button size="sm" variant="outline" onClick={() => handleReview(r.external_id, "approved")}>通过</Button>
-        <Button size="sm" variant="danger" onClick={() => handleReview(r.external_id, "rejected")}>拒绝</Button>
-      </div>
-    )},
+    { key: "actions", label: "操作", width: 110, render: (_, r) => {
+      const status = statusMap[r.external_id] || r.review_status || "draft";
+      return (
+        <div style={{ display: "flex", gap: 4 }}>
+          <Button size="sm" variant="outline" onClick={() => openDetail(r.external_id)}>详情</Button>
+          {canReview ? (
+            <>
+              <Button size="sm" variant="outline" onClick={() => handleReview(r.external_id, "approved")}>通过</Button>
+              <Button size="sm" variant="danger" onClick={() => handleReview(r.external_id, "rejected")}>拒绝</Button>
+            </>
+          ) : ["draft", "rejected"].includes(status) ? (
+            <Button size="sm" onClick={() => handleReview(r.external_id, "pending_review")}>提交审核</Button>
+          ) : null}
+        </div>
+      );
+    }},
   ];
   return (
     <>
@@ -743,12 +807,13 @@ function CasesTab({ cases, reviews, refresh, toast }) {
         onClose={() => setDetail({ open: false, loading: false, caseData: null })}
         onApprove={() => detail.caseData && handleReview(detail.caseData.external_id, "approved", reviewComment)}
         onReject={() => detail.caseData && handleReview(detail.caseData.external_id, "rejected", reviewComment)}
+        canReview={canReview}
       />
     </>
   );
 }
 
-function ReviewsTab({ reviews, cases, refresh, toast }) {
+function ReviewsTab({ reviews, cases, refresh, toast, canReview }) {
   const [detail, setDetail] = useState({ open: false, loading: false, caseData: null });
   const [reviewComment, setReviewComment] = useState("");
   if (reviews.length === 0) return <EmptyState title="暂无审核记录" />;
@@ -775,7 +840,7 @@ function ReviewsTab({ reviews, cases, refresh, toast }) {
         ...prev,
         caseData: prev.caseData ? { ...prev.caseData, review: { ...(prev.caseData.review || {}), status, comment: reviewComment, review_comments: reviewComment } } : prev.caseData,
       }));
-    } catch { toast.error("失败"); }
+    } catch (err) { toast.error(getApiErrorMessage(err, "病例审核操作失败")); }
   };
   const cols = [
     { key: "case_id", label: "病例", width: 140, render: (v) => <span>{caseNameMap[v] || v}</span> },
@@ -794,6 +859,7 @@ function ReviewsTab({ reviews, cases, refresh, toast }) {
         onClose={() => setDetail({ open: false, loading: false, caseData: null })}
         onApprove={() => detail.caseData && handleReview(detail.caseData.external_id, "approved")}
         onReject={() => detail.caseData && handleReview(detail.caseData.external_id, "rejected")}
+        canReview={canReview}
       />
     </>
   );
@@ -864,6 +930,61 @@ function getScoringRows(rubric) {
   return [];
 }
 
+const DYNAMIC_RUBRIC_HINTS = {
+  initial_first_look: ["观察外观、意识、呼吸、皮肤灌注、明显痛苦或危重表现", "在详细问诊和测量前形成初步危急程度判断"],
+  initial_history: ["采集主诉、起病时间、症状变化和伴随症状", "追问既往史、用药/过敏史和特殊人群风险"],
+  initial_vitals: ["完成体温、心率、呼吸、血压、SpO₂、疼痛评分和意识状态评估", "结合异常指标解释对分诊等级的意义"],
+  initial_risk_signals: ["覆盖病例红旗信号和潜在高危线索", "避免因生命体征暂稳而忽视动态恶化风险"],
+  initial_triage_level: ["初始分诊等级不低于病例最低安全等级", "能说明等级依据并避免明显低估分诊"],
+  initial_disposition: ["就诊区域、候诊安排、通知医生和优先流程与风险匹配", "记录等待说明和症状变化时报告要求"],
+  reassessment_timing: ["根据分诊等级和病例风险设置复评时间", "症状变化或患者主动诉加重时提前复评"],
+  reassessment_content: ["复评时重新询问症状变化、外观、意识、疼痛和关键风险", "恶化后复测关键生命体征和客观指标"],
+  deterioration_response: ["识别病情恶化或安全风险升级", "必要时升级分诊、调整区域并通知医生"],
+  communication: ["记录分诊理由、候诊/复评说明、异常报告和交接信息", "沟通内容符合教学边界，不给真实治疗建议"],
+};
+
+function ScoringRuleList({ dimensions }) {
+  const rows = dimensions || [];
+  if (!rows.length) return <div style={{ fontSize: "0.76rem", color: "#9ca3af" }}>暂无</div>;
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+      {rows.slice(0, 12).map((dim, index) => {
+        const key = dim.key || dim.dimension || dim.name || `dimension-${index}`;
+        const criteria = dim.criteria?.length
+          ? dim.criteria.map((criterion) => ({
+            text: criterion.criterion || criterion.label || criterion.name || criterion.id,
+            score: criterion.score,
+            critical: criterion.critical_fail,
+          }))
+          : (DYNAMIC_RUBRIC_HINTS[key] || []).map((text) => ({ text }));
+        return (
+          <div key={`${key}-${index}`} style={{ border: "1px solid #e5e7eb", borderRadius: 8, padding: 8, background: "#f9fafb" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", gap: 8, marginBottom: 6, fontSize: "0.78rem", fontWeight: 700 }}>
+              <span>{dim.name || dim.dimension || dim.key || "评分项"}</span>
+              <span style={{ color: "#2563eb", whiteSpace: "nowrap" }}>{dim.max_score ?? dim.score ?? "-"}分</span>
+            </div>
+            {criteria.length > 0 ? (
+              <ul style={{ margin: "0 0 0 16px", padding: 0 }}>
+                {criteria.slice(0, 8).map((criterion, ci) => (
+                  <li key={`${key}-criterion-${ci}`} style={{ fontSize: "0.74rem", color: "#374151", margin: "3px 0" }}>
+                    {criterion.text}
+                    {criterion.score != null ? `（${criterion.score}分）` : ""}
+                    {criterion.critical ? "（严重错误/一票否决）" : ""}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <div style={{ fontSize: "0.74rem", color: "#6b7280" }}>此维度使用系统规则引擎评分，病例数据未配置逐条评分标准。</div>
+            )}
+            {criteria.length > 8 && <div style={{ fontSize: "0.72rem", color: "#6b7280" }}>另有 {criteria.length - 8} 条标准未展开</div>}
+          </div>
+        );
+      })}
+      {rows.length > 12 && <div style={{ fontSize: "0.72rem", color: "#6b7280" }}>另有 {rows.length - 12} 个评分维度未展开</div>}
+    </div>
+  );
+}
+
 function getErrorRows(caseData) {
   const rows = [
     ...(caseData?.severe_errors || []),
@@ -885,9 +1006,11 @@ function getValidationRows(validation) {
   return rows.length ? rows : ["校验通过，未发现错误或警告"];
 }
 
-function CaseReviewDetailModal({ detail, comment, onCommentChange, onClose, onApprove, onReject }) {
+function CaseReviewDetailModal({ detail, comment, onCommentChange, onClose, onApprove, onReject, canReview = false }) {
   const caseData = detail.caseData;
   const validation = caseData?.validation || {};
+  const readiness = caseData?.readiness || {};
+  const readinessPillars = readiness?.pillars || [];
   const standardAnswer = caseData?.standard_answer || {};
   const timelineEvents = caseData?.dynamic_timeline?.events || [];
   const scoringDimensions = getScoringRows(caseData?.scoring_rubric);
@@ -913,6 +1036,7 @@ function CaseReviewDetailModal({ detail, comment, onCommentChange, onClose, onAp
               { label: "训练重点", value: caseData.training_focus },
               { label: "当前审核状态", value: REVIEW_ST[caseData.review?.status] || caseData.review?.status || "draft" },
               { label: "结构校验", value: validation.valid ? "通过" : "未通过" },
+              { label: "训练就绪度", value: readiness.ready ? `通过（${readiness.version || "-"}）` : "未通过" },
             ]} />
           </ReviewSection>
 
@@ -971,14 +1095,29 @@ function CaseReviewDetailModal({ detail, comment, onCommentChange, onClose, onAp
             </ReviewSection>
           )}
 
+          <ReviewSection title="六支柱训练就绪度">
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(270px, 1fr))", gap: 8 }}>
+              {readinessPillars.map((pillar) => {
+                const passed = pillar.status === "passed" || pillar.status === "not_applicable";
+                return (
+                  <div key={pillar.pillar_id} style={{ border: `1px solid ${passed ? "#bbf7d0" : "#fecaca"}`, borderRadius: 6, padding: 10, background: passed ? "#f0fdf4" : "#fef2f2" }}>
+                    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 6 }}>
+                      <strong style={{ fontSize: "0.8rem" }}>{pillar.name}</strong>
+                      <Badge variant={passed ? "success" : "danger"}>{pillar.status === "not_applicable" ? "不适用" : passed ? "通过" : "未通过"}</Badge>
+                    </div>
+                    <CompactList items={pillar.issues?.length ? pillar.issues : pillar.evidence || []} />
+                  </div>
+                );
+              })}
+              {!readinessPillars.length && <div style={{ color: "#b91c1c", fontSize: "0.78rem" }}>未生成训练就绪度结果，不能据此完成病例审核。</div>}
+            </div>
+          </ReviewSection>
+
           <ReviewSection title="评分规则、严重错误与校验结果">
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: 10 }}>
               <div>
                 <div style={{ fontSize: "0.76rem", color: "#6b7280", marginBottom: 6 }}>评分维度</div>
-                <CompactList items={scoringDimensions} getText={(d) => {
-                  const criteriaCount = d.criteria?.length ? `，${d.criteria.length}条标准` : "";
-                  return `${d.name || d.dimension || d.key || "评分项"}：${d.max_score ?? d.score ?? "-"}分${criteriaCount}`;
-                }} />
+                <ScoringRuleList dimensions={scoringDimensions} />
               </div>
               <div>
                 <div style={{ fontSize: "0.76rem", color: "#6b7280", marginBottom: 6 }}>严重错误</div>
@@ -1000,8 +1139,8 @@ function CaseReviewDetailModal({ detail, comment, onCommentChange, onClose, onAp
             />
             <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 10 }}>
               <Button variant="outline" onClick={onClose}>关闭</Button>
-              <Button variant="danger" onClick={onReject}>拒绝</Button>
-              <Button onClick={onApprove}>通过</Button>
+              {canReview && <Button variant="danger" onClick={onReject}>拒绝</Button>}
+              {canReview && <Button onClick={onApprove}>通过</Button>}
             </div>
           </ReviewSection>
         </div>
@@ -1011,25 +1150,46 @@ function CaseReviewDetailModal({ detail, comment, onCommentChange, onClose, onAp
 }
 
 function AnalyticsTab({ stats }) {
-  if (!stats?.error_types?.length) return <EmptyState title="暂无错误数据" />;
-  const errorData = (stats.error_types || []).slice(0, 10);
+  if (!stats) return <EmptyState title="暂无数据看板数据" />;
+  const errorData = asArray(stats.error_types).slice(0, 10);
+  const recentTrend = asArray(stats.recent_trend);
+  const metrics = [
+    { label: "训练总次数", value: stats.total_records ?? 0, color: "blue" },
+    { label: "平均分", value: dashboardScore(stats), color: "teal" },
+    { label: "分诊准确率", value: percent(stats.triage_accuracy), color: "green" },
+    { label: "严重错误/低估率", value: percent(stats.under_triage_rate), color: "red" },
+    { label: "高危识别率", value: percent(stats.critical_recognition_rate), color: "orange" },
+    { label: "复评完成率", value: percent(stats.reassessment_rate), color: "purple" },
+    { label: "生命体征完整率", value: percent(stats.vital_completeness), color: "indigo" },
+    { label: "平均完成时间", value: `${stats.avg_completion_minutes ?? 0} 分钟`, color: "gray" },
+  ];
   return (
-    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(400px, 1fr))", gap: 12 }}>
+    <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 10 }}>
+        {metrics.map((item) => (
+          <StatCard key={item.label} value={item.value} label={item.label} color={item.color} />
+        ))}
+      </div>
+      <div style={{ display: "grid", gridTemplateColumns: CHART_GRID_COLUMNS, gap: 12 }}>
       <Card title="高频错误类型 Top 10">
-        <ResponsiveContainer width="100%" height={300}>
-          <BarChart data={errorData} layout="vertical" margin={{ left: 120 }}>
-            <CartesianGrid strokeDasharray="3 3" />
-            <XAxis type="number" tick={{ fontSize: 11 }} />
-            <YAxis type="category" dataKey="code" tick={{ fontSize: 10 }} width={110} />
-            <Tooltip />
-            <Bar dataKey="count" fill="#dc2626" radius={[0, 4, 4, 0]} />
-          </BarChart>
-        </ResponsiveContainer>
+        {errorData.length > 0 ? (
+          <ResponsiveContainer width="100%" height={300}>
+            <BarChart data={errorData} layout="vertical" margin={{ left: 120 }}>
+              <CartesianGrid strokeDasharray="3 3" />
+              <XAxis type="number" tick={{ fontSize: 11 }} />
+              <YAxis type="category" dataKey="code" tick={{ fontSize: 10 }} width={110} />
+              <Tooltip />
+              <Bar dataKey="count" fill="#dc2626" radius={[0, 4, 4, 0]} />
+            </BarChart>
+          </ResponsiveContainer>
+        ) : (
+          <EmptyState title="暂无错误数据" description="完成训练或考核后，这里会汇总高频错误、低估分诊和严重错误类型。" />
+        )}
       </Card>
       <Card title="分诊准确率趋势">
-        {stats.recent_trend?.length > 0 ? (
+        {recentTrend.length > 0 ? (
           <ResponsiveContainer width="100%" height={300}>
-            <LineChart data={stats.recent_trend.slice(-20)}>
+            <LineChart data={recentTrend.slice(-20)}>
               <CartesianGrid strokeDasharray="3 3" />
               <XAxis dataKey="date" tick={{ fontSize: 10 }} />
               <YAxis domain={[0, 100]} tick={{ fontSize: 11 }} />
@@ -1040,6 +1200,7 @@ function AnalyticsTab({ stats }) {
           </ResponsiveContainer>
         ) : <EmptyState title="暂无趋势数据" />}
       </Card>
+      </div>
     </div>
   );
 }
@@ -1081,7 +1242,7 @@ function ExportTab({ records, tasks }) {
   const handleFullPdf = async (recordId) => {
     const popup = window.open("", "_blank");
     if (popup) {
-      popup.document.write("<!doctype html><meta charset='utf-8'><title>正在生成完整报告</title><p style='font-family:sans-serif'>正在生成完整PDF打印页...</p>");
+      popup.document.write("<!doctype html><meta charset='utf-8'><title>正在生成完整报告</title><p style='font-family:sans-serif'>正在生成完整报告打印页...</p>");
       popup.document.close();
     }
     try {
@@ -1091,10 +1252,10 @@ function ExportTab({ records, tasks }) {
       if (popup) popup.location.replace(url);
       else window.open(url, "_blank");
       setTimeout(() => URL.revokeObjectURL(url), 60000);
-      toast.success("完整报告已打开，请在打印窗口选择另存为PDF");
+      toast.success("完整报告打印页已打开，可在打印窗口另存为PDF");
     } catch (err) {
       if (popup) popup.close();
-      toast.error(err.response?.data?.detail || "导出完整报告失败");
+      toast.error(getApiErrorMessage(err, "导出完整报告失败"));
     }
   };
   return (
@@ -1105,11 +1266,11 @@ function ExportTab({ records, tasks }) {
           <Button variant="outline" onClick={() => window.open("/api/triage/export/all", "_blank")}>API JSON 导出</Button>
         </div>
       </Card>
-      <Card title="完整PDF报告">
+      <Card title="完整报告打印页">
         {recordPager.pageItems.map(r => (
           <div key={r.id} style={{ padding: "4px 0", display: "flex", justifyContent: "space-between", fontSize: "0.78rem" }}>
             <span>{r.user_display_name} — {r.case_external_id} ({r.total_score}分)</span>
-            <Button size="sm" variant="outline" onClick={() => handleFullPdf(r.id)}>导出完整PDF</Button>
+            <Button size="sm" variant="outline" onClick={() => handleFullPdf(r.id)}>打开完整报告</Button>
           </div>
         ))}
         {records.length === 0 && <EmptyState title="暂无可导出记录" />}

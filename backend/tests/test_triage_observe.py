@@ -75,3 +75,17 @@ def test_observe_does_not_return_python_list_string(client, student_headers):
     for obs in data["observations"]:
         v = str(obs.get("value", ""))
         assert not v.startswith("["), f"发现 Python 列表字符串: {obs['id']} = {v[:50]}"
+
+
+def test_static_chest_skin_perfusion_reflects_case_appearance(client, student_headers):
+    """静态高危胸痛如果病例外观包含苍白/冷汗，观察不能说未见明显异常。"""
+    _, data = _start_and_observe(
+        client,
+        student_headers,
+        "TRIAGE-STATIC-CHEST-II-001",
+        ["skin_perfusion"],
+    )
+    skin = data["observations"][0]
+    assert "未见明显苍白" not in skin["value"]
+    assert any(word in skin["value"] for word in ["苍白", "冷汗", "大汗", "湿冷"])
+    assert skin["is_abnormal"] is True

@@ -19,6 +19,7 @@ export default function TriageFollowUpDecisionPanel({
   onSubmit,
   decisionResult,
   examMode = false,
+  dynamicCase = true,
 }) {
   if (!visible) return null;
   return (
@@ -33,10 +34,12 @@ export default function TriageFollowUpDecisionPanel({
       }}
     >
       <div style={{ fontSize: "0.72rem", fontWeight: 700, color: "#0f172a", marginBottom: 6 }}>
-        候诊与复评决策
+        {dynamicCase ? "候诊与复评决策" : "后续安全处置决策"}
       </div>
       <div style={{ fontSize: "0.66rem", color: "#64748b", marginBottom: 8 }}>
-        初始分诊后，请根据患者表现、生命体征和风险因素主动判断后续管理策略。
+        {dynamicCase
+          ? "初始分诊后，请根据患者表现、生命体征和风险因素主动判断后续管理策略。"
+          : "初始分诊后，请判断患者是否需要立即优先处置、通知医生或继续补充评估。"}
       </div>
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 4 }}>
         {OPTIONS.map((option) => (

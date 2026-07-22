@@ -25,6 +25,22 @@ HEAD_INJURY_CONTEXT_TERMS = (
     "头部受伤", "头部", "撞", "摔", "跌", "车祸", "外伤",
 )
 
+SEIZURE_CONTEXT_TERMS = (
+    "抽搐", "四肢抽动", "身体抽动", "惊厥", "发抖", "抖动", "翻白眼",
+    "翻眼", "口吐白沫", "吐白沫", "泡沫", "意识丧失",
+)
+
+TRIGGER_CONTEXT_TERMS = (
+    "什么情况下", "哪种情况下", "什么情形", "什么场景", "当时在做什么",
+    "发作前在做什么", "怎么会出现", "什么时候容易发作", "什么活动后",
+)
+
+MEDICATION_QUESTION_TERMS = (
+    "吃什么药", "吃的什么药", "用什么药", "服什么药", "服用什么药",
+    "目前在吃", "现在在吃", "正在吃药", "正在服药", "正在服用",
+    "平时吃药", "平时用药", "长期服药", "药名", "用药情况",
+)
+
 
 def _has_any(text: str, terms: tuple[str, ...]) -> bool:
     return any(term in text for term in terms)
@@ -54,9 +70,19 @@ def match_intent_by_keyword(student_message: str) -> list:
         for kw in keywords:
             if kw in student_message:
                 intent_id = intent["id"]
+                # “什么情况”原本属于主诉关键词，但“什么情况下出现”询问的是
+                # 发作场景/诱因。不能因为短词命中而把它降级成重复主诉。
+                if (
+                    intent_id == "ask_chief_complaint"
+                    and kw == "什么情况"
+                    and _has_any(student_message, TRIGGER_CONTEXT_TERMS)
+                ):
+                    continue
                 if intent_id == "ask_trauma_detail" and not _has_any(student_message, TRAUMA_CONTEXT_TERMS):
                     continue
                 if intent_id == "ask_head_injury" and not _has_any(student_message, HEAD_INJURY_CONTEXT_TERMS):
+                    continue
+                if intent_id == "ask_children_seizure" and not _has_any(student_message, SEIZURE_CONTEXT_TERMS):
                     continue
                 matched.append({
                     "intent_id": intent_id,
@@ -88,8 +114,27 @@ def match_intent_by_semantic_rule(student_message: str) -> list:
     """
     text = str(student_message or "").strip().lower()
     matches = []
+    current_anchors = ("现在", "目前", "刚才", "此刻", "这会儿", "之前", "相比")
+    historical_anchors = ("以前", "过去", "往常", "平时")
+    historical_only = any(word in text for word in historical_anchors) and not any(
+        word in text for word in current_anchors
+    )
 
-    if any(word in text for word in ["现在感觉", "感觉怎么样", "现在怎么样", "怎么样了", "还好吗", "难受吗"]):
+    if any(word in text for word in ["哪里不舒服", "哪不舒服", "什么不舒服", "主要不舒服", "主诉"]):
+        _append_match(matches, "ask_chief_complaint", "主诉")
+
+    if any(word in text for word in ["疼在哪里", "痛在哪里", "哪里疼", "哪儿疼", "哪个部位", "什么部位"]):
+        _append_match(matches, "ask_pain_location", "疼痛部位")
+
+    if any(word in text for word in ["什么时候开始", "何时开始", "几点开始", "多久了", "多长时间", "持续多久"]):
+        _append_match(matches, "ask_onset_time", "起病时间")
+        if any(word in text for word in ["多久", "多长", "持续"]):
+            _append_match(matches, "ask_duration", "持续时间")
+
+    if not historical_only and any(word in text for word in [
+        "现在感觉", "目前感觉", "感觉怎么样", "现在怎么样", "目前怎么样",
+        "怎么样了", "还好吗", "还好么", "情况怎么样", "情况如何", "难受吗",
+    ]):
         _append_match(matches, "ask_severity", "当前严重程度")
         _append_match(matches, "ask_aggravating_relieving", "症状变化")
 
@@ -101,11 +146,23 @@ def match_intent_by_semantic_rule(student_message: str) -> list:
         _append_match(matches, "ask_aggravating_relieving", "症状变化")
         _append_match(matches, "ask_severity", "当前严重程度")
 
+    if any(word in text for word in [
+        "以前有过", "以前这样", "以前出现过", "之前有过", "之前出现过", "过去有过",
+        "类似发作", "这种情况吗", "这种情况过", "从来没有过", "第一次这样",
+    ]):
+        _append_match(matches, "ask_similar_episode", "既往类似发作")
+
     if any(word in text for word in ["以前有过", "以前这样", "之前有过", "过去有过", "从来没有过", "第一次这样", "手术", "开刀", "住院", "手术史"]):
         _append_match(matches, "ask_past_history", "既往类似情况")
 
-    if any(word in text for word in ["什么原因", "为什么", "诱因", "什么引起", "怎么引起", "吃坏东西", "吃东西后"]):
+    if any(word in text for word in [
+        "什么原因", "为什么", "诱因", "什么引起", "怎么引起", "吃坏东西", "吃东西后",
+        *TRIGGER_CONTEXT_TERMS,
+    ]):
         _append_match(matches, "ask_aggravating_relieving", "诱因/加重缓解")
+
+    if _has_any(text, MEDICATION_QUESTION_TERMS):
+        _append_match(matches, "ask_medication", "用药史")
 
     if any(word in text for word in ["撞击", "撞到", "碰撞", "碰到", "撞伤", "外伤", "搬东西", "搬重物", "扭伤", "扭到"]):
         _append_match(matches, "ask_trauma_detail", "外伤/搬重物诱因")

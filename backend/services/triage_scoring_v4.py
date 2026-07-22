@@ -28,7 +28,12 @@ from services.report_generator import (
     student_recognized_deterioration,
     _clean_training_suggestions,
 )
-from services.feedback_evidence import FEEDBACK_EVIDENCE_VERSION, build_feedback_evidence
+from services.feedback_evidence import (
+    FEEDBACK_EVIDENCE_VERSION,
+    build_feedback_evidence,
+    collect_case_red_flags,
+    normalize_feedback_text,
+)
 from services.triage_follow_up import score_follow_up_decisions
 
 
@@ -142,6 +147,13 @@ def score_triage_v4(record: dict, case_data: dict) -> dict:
 
     timeline_report = generate_training_report(record, case_data, detail, serious_result)
 
+    feedback_source = case_data.get("dynamic_feedback") or case_data.get("feedback") or {}
+    safety_errors = [
+        str(item.get("message") or item.get("code") or "")
+        for item in severe
+        if item.get("critical_fail") and (item.get("message") or item.get("code"))
+    ]
+
     return {
         "total_score": effective, "pass_status": ps,
         "severe_error_triggered": has_critical,
@@ -165,19 +177,48 @@ def score_triage_v4(record: dict, case_data: dict) -> dict:
         },
         "timeline_report": timeline_report,
         "feedback": {
-            "correct_points": case_data.get("dynamic_feedback", {}).get("correct_points", []),
-            "risk_if_missed": case_data.get("dynamic_feedback", {}).get("risk_if_missed", []),
-            "key_red_flag": case_data.get("dynamic_feedback", {}).get("key_red_flag", []),
-            "reason_for_triage_level": case_data.get("dynamic_feedback", {}).get("reason_for_triage_level", ""),
-            "recommended_remediation": _clean_training_suggestions(case_data.get("dynamic_feedback", {}).get("recommended_remediation", [])),
+            "correct_points": _feedback_list(feedback_source.get("correct_points")),
+            "risk_if_missed": _feedback_list(feedback_source.get("risk_if_missed")),
+            "key_red_flag": _feedback_list(feedback_source.get("key_red_flag")) or collect_case_red_flags(case_data)[:6],
+            "reason_for_triage_level": normalize_feedback_text(feedback_source.get("reason_for_triage_level", "")),
+            "correct_triage_logic": normalize_feedback_text(feedback_source.get("correct_triage_logic", "")),
+            "recommended_remediation": [
+                cleaned
+                for item in _clean_training_suggestions(feedback_source.get("recommended_remediation", []))
+                if (cleaned := normalize_feedback_text(item))
+            ],
             "strengths": [f"{k}:{v['score']}/{v['max']}" for k, v in detail.items() if v['score'] >= v['max'] * 0.7],
             "weaknesses": [f"{k}:{v['score']}/{v['max']}" for k, v in detail.items() if v['score'] < v['max'] * 0.5],
             "suggestions": "严重错误触发，一票否决。" if has_critical else "请关注候诊复评和病情变化识别。",
+            "decision_errors": safety_errors,
+            "safety_critical_errors": safety_errors,
             "follow_up_decision_summary": follow_up_score.get("summary", ""),
             "feedback_version": FEEDBACK_EVIDENCE_VERSION,
-            "feedback_evidence": build_feedback_evidence(case_data, record, record.get("disclosed_slots", []), record.get("measured_vitals", [])),
+            "feedback_evidence": build_feedback_evidence(
+                case_data,
+                record,
+                record.get("disclosed_slots", []),
+                record.get("measured_vitals", []),
+                include_patient=False,
+            ),
         }
     }
+
+
+def _feedback_list(value) -> list[str]:
+    if value in (None, ""):
+        return []
+    raw = value if isinstance(value, list) else [value]
+    result: list[str] = []
+    seen: set[str] = set()
+    for item in raw:
+        pieces = str(item).replace("；", "|").replace(";", "|").replace("\n", "|").split("|")
+        for piece in pieces:
+            text = normalize_feedback_text(piece).strip(" -，,。；;")
+            if text and text not in seen:
+                seen.add(text)
+                result.append(text)
+    return result
 
 
 def _build_timeline_report(record: dict, case_data: dict, reassessments: list) -> dict:
@@ -206,6 +247,10 @@ def _build_timeline_report(record: dict, case_data: dict, reassessments: list) -
     student_final_area = last_ra.get("area") if last_ra else student_init_area
 
     # 时间线节点
+    from services.patient_visual_service import build_visual_timeline
+    visual_timeline = build_visual_timeline(case_data)
+    visual_by_id = {item.get("state_id"): item.get("visual_state") for item in visual_timeline}
+    visual_by_minute = {item.get("minute"): item.get("visual_state") for item in visual_timeline}
     timeline_nodes = []
     # T0
     timeline_nodes.append({
@@ -213,6 +258,7 @@ def _build_timeline_report(record: dict, case_data: dict, reassessments: list) -
         "event": case_data.get("initial_exposure", {}).get("chief_complaint", "")[:50],
         "student_action": f"初始分诊 {student_init_level} / {student_init_area}",
         "had_reassessment": False,
+        "visual_state": visual_by_minute.get(0) or (visual_timeline[0].get("visual_state") if visual_timeline else {}),
     })
     # 事件节点
     for ev in state.get("timeline_events", []):
@@ -221,6 +267,8 @@ def _build_timeline_report(record: dict, case_data: dict, reassessments: list) -
                 "minute": ev.get("scheduled_minute", 0),
                 "label": f"T{ev.get('scheduled_minute', 0)} {ev.get('event_type', '')}",
                 "event": ev.get("event_description", ev.get("patient_expression", ""))[:60],
+                "patient_state_id": ev.get("patient_state_id", ""),
+                "visual_state": visual_by_id.get(ev.get("patient_state_id")) or visual_by_minute.get(ev.get("scheduled_minute", 0)) or {},
                 "student_action": _describe_student_actions_at_minute(student_actions, ev.get("scheduled_minute", 0)),
                 "had_reassessment": any(abs(a.get("simulation_minute", 0) - ev.get("scheduled_minute", 0)) <= 5
                                       for a in student_actions if a.get("action_type") == "reassess"),

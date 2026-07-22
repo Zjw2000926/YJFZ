@@ -4,19 +4,16 @@ import json, os, uuid, hashlib
 from datetime import datetime, timezone
 
 from config import TRIAGE_RUNTIME_DATA_DIR
+from services.runtime_json_store import load_json, save_json
 
 BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # 运行时数据（学习路径/AI事件/安全审计等 — 必须可写）
 DATA = TRIAGE_RUNTIME_DATA_DIR
 
 def _load(fpath):
-    if not os.path.exists(fpath): return []
-    with open(fpath, encoding="utf-8") as f: return json.load(f)
+    return load_json(fpath, default=[], expected_type=list)
 def _save(fpath, data):
-    os.makedirs(os.path.dirname(fpath), exist_ok=True)
-    tmp = fpath + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as f: json.dump(data, f, ensure_ascii=False, indent=2)
-    os.replace(tmp, fpath)  # 原子替换，防止并发损坏
+    save_json(fpath, data, expected_type=list)
 
 # ── Multi-Patient Scenarios ──
 SCENARIOS_FILE = os.path.join(DATA, "scenarios", "scenarios.json")
@@ -63,6 +60,7 @@ def save_queue_result(record_id, priority_order, resource_allocation, final_scor
 
 # ── Learning Paths ──
 LEARNING_PATHS_FILE = os.path.join(DATA, "learning_paths.json")
+LEARNING_PATH_VERSION = "competency_transfer_path_v2"
 
 def generate_learning_path(user_id, profile_snapshot):
     paths = _load(LEARNING_PATHS_FILE)
@@ -70,14 +68,67 @@ def generate_learning_path(user_id, profile_snapshot):
     paths = [p for p in paths if not (p["user_id"] == user_id and p["status"] == "active")]
     recommendations = []
     snapshot = profile_snapshot.get("summary", {})
-    if snapshot.get("under_triage_rate", 0) > 0.15:
-        recommendations.append({"type": "category", "target": "critical_cases", "reason": "低估分诊率偏高，推荐Ⅰ/Ⅱ级高危病例训练", "priority": 1})
-    if snapshot.get("triage_accuracy", 1) < 0.7:
-        recommendations.append({"type": "category", "target": "neuro_cases", "reason": "分诊准确率偏低，推荐神经系统病例训练", "priority": 2})
-    if snapshot.get("critical_recognition_rate", 1) < 0.7:
-        recommendations.append({"type": "rule", "target": "vital_signs", "reason": "危重症识别率不足，推荐加强生命体征评估训练", "priority": 1})
-    recs = [{"id": str(uuid.uuid4())[:8], "type": r["type"], "target": r["target"], "reason": r["reason"], "priority": r["priority"], "completed": False} for r in recommendations]
+    competency = profile_snapshot.get("competency_profile") or {}
+    evidence_attempts = int(competency.get("evidence_attempts") or snapshot.get("total_records") or 0)
+
+    for index, item in enumerate(profile_snapshot.get("recommended_practice") or []):
+        case_ids = [str(value) for value in item.get("recommended_case_ids") or [] if value]
+        recommendations.append({
+            "type": "competency",
+            "target": item.get("case_category") or "分诊综合能力",
+            "focus": item.get("case_category") or "分诊综合能力",
+            "reason": item.get("reason") or "根据跨病例评分证据生成补训建议。",
+            "practice_action": item.get("practice_action") or "在下一病例中补齐对应操作证据。",
+            "recommended_case_ids": case_ids,
+            "success_criteria": "在至少2个不同病例中该能力达到80%，且不再触发同类严重错误。",
+            "priority": index + 1,
+        })
+
+    if evidence_attempts <= 0:
+        recommendations.append({
+            "type": "baseline",
+            "target": "基础分诊基线评估",
+            "focus": "基础分诊基线评估",
+            "reason": "尚无足够训练证据，先完成静态高危病例和动态复评病例以建立能力基线。",
+            "practice_action": "完成至少1个静态病例和1个动态病例，并保留完整问诊、测量、分诊与复评记录。",
+            "recommended_case_ids": ["TRIAGE-STATIC-CHEST-II-001", "TRIAGE-DYN-RLQ-001"],
+            "success_criteria": "完成至少2次有效训练后重新生成胜任力画像。",
+            "priority": 1,
+        })
+    elif not recommendations:
+        recommendations.append({
+            "type": "transfer",
+            "target": "跨主诉能力迁移",
+            "focus": "跨主诉能力迁移",
+            "reason": "当前未发现优先薄弱项，建议用不同类别病例验证能力稳定性。",
+            "practice_action": "选择尚未训练的主诉类别，重复完整第一眼评估、聚焦问诊、规则判断和复评闭环。",
+            "recommended_case_ids": [],
+            "success_criteria": "连续3个不同类别病例无严重错误，核心能力维度均达到80%。",
+            "priority": 1,
+        })
+
+    # Safety remediation must stay ahead of ordinary score improvement.
+    serious_count = int(competency.get("serious_error_attempts") or 0)
+    undertriage_count = int(competency.get("undertriage_attempts") or 0)
+    if serious_count or undertriage_count:
+        recommendations.insert(0, {
+            "type": "safety",
+            "target": "患者安全与低估分诊纠正",
+            "focus": "患者安全与低估分诊纠正",
+            "reason": f"既往证据中有{serious_count}次严重错误、{undertriage_count}次低估分诊，需优先在监督下补训。",
+            "practice_action": "复盘严重错误触发证据，完成同类高危病例并明确最低安全等级、区域和医生通知链。",
+            "recommended_case_ids": [],
+            "success_criteria": "连续2个高危病例无低估分诊、无严重错误，并由教师复核通过。",
+            "priority": 1,
+        })
+        for index, item in enumerate(recommendations[1:], start=2):
+            item["priority"] = index
+
+    recs = [{"id": str(uuid.uuid4())[:8], **r, "completed": False} for r in recommendations[:5]]
     path = {"id": str(uuid.uuid4())[:8], "user_id": user_id, "generated_at": datetime.now(timezone.utc).isoformat(),
+            "version": LEARNING_PATH_VERSION,
+            "source_competency_version": competency.get("version"),
+            "readiness_status": competency.get("readiness_status", "insufficient_evidence"),
             "profile_snapshot": profile_snapshot, "recommendations": recs, "status": "active"}
     paths.append(path); _save(LEARNING_PATHS_FILE, paths)
     return path

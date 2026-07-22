@@ -1,0 +1,1545 @@
+{
+  "version": "triage_patient_photoreal_v2",
+  "visual_style": "photorealistic_clinical",
+  "source_type": "synthetic_ai_generated",
+  "clinical_boundary": "presentation_only_no_diagnosis_or_scoring",
+  "target_frame_count": 10,
+  "minimum_animated_frames": 2,
+  "frame_duration_ms": 190,
+  "preferred_format": "webp",
+  "fallback_format": "gif",
+  "cases": {
+    "TRIAGE-001": {
+      "case_name": "胸痛伴冷汗、血压下降",
+      "is_dynamic": false,
+      "states": [
+        {
+          "state_index": 0,
+          "state_id": "initial",
+          "minute": 0,
+          "gif": "/patient-gifs/TRIAGE-001/state-0.gif",
+          "webp": "/patient-gifs/TRIAGE-001/state-0.webp",
+          "poster": "/patient-gifs/TRIAGE-001/state-0.png",
+          "gif_bytes": 735100,
+          "webp_bytes": 64358
+        }
+      ]
+    },
+    "TRIAGE-002": {
+      "case_name": "压榨性胸痛但生命体征暂稳",
+      "is_dynamic": true,
+      "states": [
+        {
+          "state_index": 0,
+          "state_id": "T0_initial",
+          "minute": 0,
+          "gif": "/patient-gifs/TRIAGE-002/state-0.gif",
+          "webp": "/patient-gifs/TRIAGE-002/state-0.webp",
+          "poster": "/patient-gifs/TRIAGE-002/state-0.png",
+          "gif_bytes": 578067,
+          "webp_bytes": 52104
+        },
+        {
+          "state_index": 1,
+          "state_id": "T8_event_1",
+          "minute": 8,
+          "gif": "/patient-gifs/TRIAGE-002/state-1.gif",
+          "webp": "/patient-gifs/TRIAGE-002/state-1.webp",
+          "poster": "/patient-gifs/TRIAGE-002/state-1.png",
+          "gif_bytes": 747065,
+          "webp_bytes": 108252
+        },
+        {
+          "state_index": 2,
+          "state_id": "T15_event_2",
+          "minute": 15,
+          "gif": "/patient-gifs/TRIAGE-002/state-2.gif",
+          "webp": "/patient-gifs/TRIAGE-002/state-2.webp",
+          "poster": "/patient-gifs/TRIAGE-002/state-2.png",
+          "gif_bytes": 757272,
+          "webp_bytes": 110198
+        }
+      ]
+    },
+    "TRIAGE-003": {
+      "case_name": "撕裂样胸背痛伴双上肢血压差",
+      "is_dynamic": true,
+      "states": [
+        {
+          "state_index": 0,
+          "state_id": "T0_initial",
+          "minute": 0,
+          "gif": "/patient-gifs/TRIAGE-003/state-0.gif",
+          "webp": "/patient-gifs/TRIAGE-003/state-0.webp",
+          "poster": "/patient-gifs/TRIAGE-003/state-0.png",
+          "gif_bytes": 736591,
+          "webp_bytes": 100490
+        },
+        {
+          "state_index": 1,
+          "state_id": "T5_event_1",
+          "minute": 5,
+          "gif": "/patient-gifs/TRIAGE-003/state-1.gif",
+          "webp": "/patient-gifs/TRIAGE-003/state-1.webp",
+          "poster": "/patient-gifs/TRIAGE-003/state-1.png",
+          "gif_bytes": 717135,
+          "webp_bytes": 105270
+        },
+        {
+          "state_index": 2,
+          "state_id": "T10_event_2",
+          "minute": 10,
+          "gif": "/patient-gifs/TRIAGE-003/state-2.gif",
+          "webp": "/patient-gifs/TRIAGE-003/state-2.webp",
+          "poster": "/patient-gifs/TRIAGE-003/state-2.png",
+          "gif_bytes": 724002,
+          "webp_bytes": 99686
+        }
+      ]
+    },
+    "TRIAGE-004": {
+      "case_name": "产后胸闷气促伴单侧下肢肿痛",
+      "is_dynamic": true,
+      "states": [
+        {
+          "state_index": 0,
+          "state_id": "T0_initial",
+          "minute": 0,
+          "gif": "/patient-gifs/TRIAGE-004/state-0.gif",
+          "webp": "/patient-gifs/TRIAGE-004/state-0.webp",
+          "poster": "/patient-gifs/TRIAGE-004/state-0.png",
+          "gif_bytes": 465229,
+          "webp_bytes": 37666
+        },
+        {
+          "state_index": 1,
+          "state_id": "T6_event_1",
+          "minute": 6,
+          "gif": "/patient-gifs/TRIAGE-004/state-1.gif",
+          "webp": "/patient-gifs/TRIAGE-004/state-1.webp",
+          "poster": "/patient-gifs/TRIAGE-004/state-1.png",
+          "gif_bytes": 680495,
+          "webp_bytes": 77932
+        },
+        {
+          "state_index": 2,
+          "state_id": "T12_event_2",
+          "minute": 12,
+          "gif": "/patient-gifs/TRIAGE-004/state-2.gif",
+          "webp": "/patient-gifs/TRIAGE-004/state-2.webp",
+          "poster": "/patient-gifs/TRIAGE-004/state-2.png",
+          "gif_bytes": 665056,
+          "webp_bytes": 73878
+        }
+      ]
+    },
+    "TRIAGE-005": {
+      "case_name": "短暂胸痛缓解但有多项心血管危险因素",
+      "is_dynamic": true,
+      "states": [
+        {
+          "state_index": 0,
+          "state_id": "T0_initial",
+          "minute": 0,
+          "gif": "/patient-gifs/TRIAGE-005/state-0.gif",
+          "webp": "/patient-gifs/TRIAGE-005/state-0.webp",
+          "poster": "/patient-gifs/TRIAGE-005/state-0.png",
+          "gif_bytes": 547484,
+          "webp_bytes": 50684
+        },
+        {
+          "state_index": 1,
+          "state_id": "T8_event_1",
+          "minute": 8,
+          "gif": "/patient-gifs/TRIAGE-005/state-1.gif",
+          "webp": "/patient-gifs/TRIAGE-005/state-1.webp",
+          "poster": "/patient-gifs/TRIAGE-005/state-1.png",
+          "gif_bytes": 702110,
+          "webp_bytes": 83540
+        },
+        {
+          "state_index": 2,
+          "state_id": "T15_event_2",
+          "minute": 15,
+          "gif": "/patient-gifs/TRIAGE-005/state-2.gif",
+          "webp": "/patient-gifs/TRIAGE-005/state-2.webp",
+          "poster": "/patient-gifs/TRIAGE-005/state-2.png",
+          "gif_bytes": 700502,
+          "webp_bytes": 82284
+        }
+      ]
+    },
+    "TRIAGE-006": {
+      "case_name": "搬重物后胸壁刺痛",
+      "is_dynamic": false,
+      "states": [
+        {
+          "state_index": 0,
+          "state_id": "initial",
+          "minute": 0,
+          "gif": "/patient-gifs/TRIAGE-006/state-0.gif",
+          "webp": "/patient-gifs/TRIAGE-006/state-0.webp",
+          "poster": "/patient-gifs/TRIAGE-006/state-0.png",
+          "gif_bytes": 584277,
+          "webp_bytes": 51546
+        }
+      ]
+    },
+    "TRIAGE-007": {
+      "case_name": "突发意识丧失伴持续抽搐",
+      "is_dynamic": false,
+      "states": [
+        {
+          "state_index": 0,
+          "state_id": "initial",
+          "minute": 0,
+          "gif": "/patient-gifs/TRIAGE-007/state-0.gif",
+          "webp": "/patient-gifs/TRIAGE-007/state-0.webp",
+          "poster": "/patient-gifs/TRIAGE-007/state-0.png",
+          "gif_bytes": 745866,
+          "webp_bytes": 64684
+        }
+      ]
+    },
+    "TRIAGE-008": {
+      "case_name": "2小时内突发口角歪斜和单侧肢体无力",
+      "is_dynamic": true,
+      "states": [
+        {
+          "state_index": 0,
+          "state_id": "T0_initial",
+          "minute": 0,
+          "gif": "/patient-gifs/TRIAGE-008/state-0.gif",
+          "webp": "/patient-gifs/TRIAGE-008/state-0.webp",
+          "poster": "/patient-gifs/TRIAGE-008/state-0.png",
+          "gif_bytes": 551284,
+          "webp_bytes": 43578
+        },
+        {
+          "state_index": 1,
+          "state_id": "T5_event_1",
+          "minute": 5,
+          "gif": "/patient-gifs/TRIAGE-008/state-1.gif",
+          "webp": "/patient-gifs/TRIAGE-008/state-1.webp",
+          "poster": "/patient-gifs/TRIAGE-008/state-1.png",
+          "gif_bytes": 697442,
+          "webp_bytes": 98568
+        },
+        {
+          "state_index": 2,
+          "state_id": "T10_event_2",
+          "minute": 10,
+          "gif": "/patient-gifs/TRIAGE-008/state-2.gif",
+          "webp": "/patient-gifs/TRIAGE-008/state-2.webp",
+          "poster": "/patient-gifs/TRIAGE-008/state-2.png",
+          "gif_bytes": 691104,
+          "webp_bytes": 101996
+        }
+      ]
+    },
+    "TRIAGE-009": {
+      "case_name": "雷击样头痛伴呕吐和颈项强直",
+      "is_dynamic": true,
+      "states": [
+        {
+          "state_index": 0,
+          "state_id": "T0_initial",
+          "minute": 0,
+          "gif": "/patient-gifs/TRIAGE-009/state-0.gif",
+          "webp": "/patient-gifs/TRIAGE-009/state-0.webp",
+          "poster": "/patient-gifs/TRIAGE-009/state-0.png",
+          "gif_bytes": 560312,
+          "webp_bytes": 36980
+        },
+        {
+          "state_index": 1,
+          "state_id": "T5_event_1",
+          "minute": 5,
+          "gif": "/patient-gifs/TRIAGE-009/state-1.gif",
+          "webp": "/patient-gifs/TRIAGE-009/state-1.webp",
+          "poster": "/patient-gifs/TRIAGE-009/state-1.png",
+          "gif_bytes": 694831,
+          "webp_bytes": 79032
+        },
+        {
+          "state_index": 2,
+          "state_id": "T10_event_2",
+          "minute": 10,
+          "gif": "/patient-gifs/TRIAGE-009/state-2.gif",
+          "webp": "/patient-gifs/TRIAGE-009/state-2.webp",
+          "poster": "/patient-gifs/TRIAGE-009/state-2.png",
+          "gif_bytes": 700623,
+          "webp_bytes": 80736
+        }
+      ]
+    },
+    "TRIAGE-010": {
+      "case_name": "眩晕伴步态不稳、复视待排高危",
+      "is_dynamic": true,
+      "states": [
+        {
+          "state_index": 0,
+          "state_id": "T0_initial",
+          "minute": 0,
+          "gif": "/patient-gifs/TRIAGE-010/state-0.gif",
+          "webp": "/patient-gifs/TRIAGE-010/state-0.webp",
+          "poster": "/patient-gifs/TRIAGE-010/state-0.png",
+          "gif_bytes": 518877,
+          "webp_bytes": 44918
+        },
+        {
+          "state_index": 1,
+          "state_id": "T8_event_1",
+          "minute": 8,
+          "gif": "/patient-gifs/TRIAGE-010/state-1.gif",
+          "webp": "/patient-gifs/TRIAGE-010/state-1.webp",
+          "poster": "/patient-gifs/TRIAGE-010/state-1.png",
+          "gif_bytes": 713631,
+          "webp_bytes": 93470
+        },
+        {
+          "state_index": 2,
+          "state_id": "T15_event_2",
+          "minute": 15,
+          "gif": "/patient-gifs/TRIAGE-010/state-2.gif",
+          "webp": "/patient-gifs/TRIAGE-010/state-2.webp",
+          "poster": "/patient-gifs/TRIAGE-010/state-2.png",
+          "gif_bytes": 720425,
+          "webp_bytes": 93238
+        }
+      ]
+    },
+    "TRIAGE-011": {
+      "case_name": "既往偏头痛样头痛无神经缺损",
+      "is_dynamic": false,
+      "states": [
+        {
+          "state_index": 0,
+          "state_id": "initial",
+          "minute": 0,
+          "gif": "/patient-gifs/TRIAGE-011/state-0.gif",
+          "webp": "/patient-gifs/TRIAGE-011/state-0.webp",
+          "poster": "/patient-gifs/TRIAGE-011/state-0.png",
+          "gif_bytes": 746643,
+          "webp_bytes": 65336
+        }
+      ]
+    },
+    "TRIAGE-012": {
+      "case_name": "严重呼吸困难伴发绀、SpO₂显著降低",
+      "is_dynamic": false,
+      "states": [
+        {
+          "state_index": 0,
+          "state_id": "initial",
+          "minute": 0,
+          "gif": "/patient-gifs/TRIAGE-012/state-0.gif",
+          "webp": "/patient-gifs/TRIAGE-012/state-0.webp",
+          "poster": "/patient-gifs/TRIAGE-012/state-0.png",
+          "gif_bytes": 553240,
+          "webp_bytes": 64414
+        }
+      ]
+    },
+    "TRIAGE-013": {
+      "case_name": "哮喘发作只能说短句",
+      "is_dynamic": true,
+      "states": [
+        {
+          "state_index": 0,
+          "state_id": "T0_initial",
+          "minute": 0,
+          "gif": "/patient-gifs/TRIAGE-013/state-0.gif",
+          "webp": "/patient-gifs/TRIAGE-013/state-0.webp",
+          "poster": "/patient-gifs/TRIAGE-013/state-0.png",
+          "gif_bytes": 555843,
+          "webp_bytes": 48208
+        },
+        {
+          "state_index": 1,
+          "state_id": "T6_event_1",
+          "minute": 6,
+          "gif": "/patient-gifs/TRIAGE-013/state-1.gif",
+          "webp": "/patient-gifs/TRIAGE-013/state-1.webp",
+          "poster": "/patient-gifs/TRIAGE-013/state-1.png",
+          "gif_bytes": 711583,
+          "webp_bytes": 102746
+        },
+        {
+          "state_index": 2,
+          "state_id": "T10_event_2",
+          "minute": 10,
+          "gif": "/patient-gifs/TRIAGE-013/state-2.gif",
+          "webp": "/patient-gifs/TRIAGE-013/state-2.webp",
+          "poster": "/patient-gifs/TRIAGE-013/state-2.png",
+          "gif_bytes": 713821,
+          "webp_bytes": 103804
+        }
+      ]
+    },
+    "TRIAGE-014": {
+      "case_name": "慢阻肺患者气促加重伴低氧",
+      "is_dynamic": true,
+      "states": [
+        {
+          "state_index": 0,
+          "state_id": "T0_initial",
+          "minute": 0,
+          "gif": "/patient-gifs/TRIAGE-014/state-0.gif",
+          "webp": "/patient-gifs/TRIAGE-014/state-0.webp",
+          "poster": "/patient-gifs/TRIAGE-014/state-0.png",
+          "gif_bytes": 569575,
+          "webp_bytes": 51076
+        },
+        {
+          "state_index": 1,
+          "state_id": "T6_event_1",
+          "minute": 6,
+          "gif": "/patient-gifs/TRIAGE-014/state-1.gif",
+          "webp": "/patient-gifs/TRIAGE-014/state-1.webp",
+          "poster": "/patient-gifs/TRIAGE-014/state-1.png",
+          "gif_bytes": 722928,
+          "webp_bytes": 92012
+        },
+        {
+          "state_index": 2,
+          "state_id": "T10_event_2",
+          "minute": 10,
+          "gif": "/patient-gifs/TRIAGE-014/state-2.gif",
+          "webp": "/patient-gifs/TRIAGE-014/state-2.webp",
+          "poster": "/patient-gifs/TRIAGE-014/state-2.png",
+          "gif_bytes": 723949,
+          "webp_bytes": 93542
+        }
+      ]
+    },
+    "TRIAGE-015": {
+      "case_name": "咳嗽发热伴轻度气促",
+      "is_dynamic": true,
+      "states": [
+        {
+          "state_index": 0,
+          "state_id": "T0_initial",
+          "minute": 0,
+          "gif": "/patient-gifs/TRIAGE-015/state-0.gif",
+          "webp": "/patient-gifs/TRIAGE-015/state-0.webp",
+          "poster": "/patient-gifs/TRIAGE-015/state-0.png",
+          "gif_bytes": 535467,
+          "webp_bytes": 46978
+        },
+        {
+          "state_index": 1,
+          "state_id": "T20_event_1",
+          "minute": 20,
+          "gif": "/patient-gifs/TRIAGE-015/state-1.gif",
+          "webp": "/patient-gifs/TRIAGE-015/state-1.webp",
+          "poster": "/patient-gifs/TRIAGE-015/state-1.png",
+          "gif_bytes": 699271,
+          "webp_bytes": 102316
+        },
+        {
+          "state_index": 2,
+          "state_id": "T35_event_2",
+          "minute": 35,
+          "gif": "/patient-gifs/TRIAGE-015/state-2.gif",
+          "webp": "/patient-gifs/TRIAGE-015/state-2.webp",
+          "poster": "/patient-gifs/TRIAGE-015/state-2.png",
+          "gif_bytes": 689427,
+          "webp_bytes": 98988
+        }
+      ]
+    },
+    "TRIAGE-016": {
+      "case_name": "普通上呼吸道症状无气促",
+      "is_dynamic": true,
+      "states": [
+        {
+          "state_index": 0,
+          "state_id": "T0_initial",
+          "minute": 0,
+          "gif": "/patient-gifs/TRIAGE-016/state-0.gif",
+          "webp": "/patient-gifs/TRIAGE-016/state-0.webp",
+          "poster": "/patient-gifs/TRIAGE-016/state-0.png",
+          "gif_bytes": 570276,
+          "webp_bytes": 47102
+        },
+        {
+          "state_index": 1,
+          "state_id": "T40_event_1",
+          "minute": 40,
+          "gif": "/patient-gifs/TRIAGE-016/state-1.gif",
+          "webp": "/patient-gifs/TRIAGE-016/state-1.webp",
+          "poster": "/patient-gifs/TRIAGE-016/state-1.png",
+          "gif_bytes": 713223,
+          "webp_bytes": 87526
+        },
+        {
+          "state_index": 2,
+          "state_id": "T60_event_2",
+          "minute": 60,
+          "gif": "/patient-gifs/TRIAGE-016/state-2.gif",
+          "webp": "/patient-gifs/TRIAGE-016/state-2.webp",
+          "poster": "/patient-gifs/TRIAGE-016/state-2.png",
+          "gif_bytes": 712876,
+          "webp_bytes": 84908
+        }
+      ]
+    },
+    "TRIAGE-017": {
+      "case_name": "呕血黑便伴面色苍白、脉搏细速",
+      "is_dynamic": false,
+      "states": [
+        {
+          "state_index": 0,
+          "state_id": "initial",
+          "minute": 0,
+          "gif": "/patient-gifs/TRIAGE-017/state-0.gif",
+          "webp": "/patient-gifs/TRIAGE-017/state-0.webp",
+          "poster": "/patient-gifs/TRIAGE-017/state-0.png",
+          "gif_bytes": 525255,
+          "webp_bytes": 55560
+        }
+      ]
+    },
+    "TRIAGE-018": {
+      "case_name": "突发剧烈腹痛伴腹部紧张、拒按和保护性体位",
+      "is_dynamic": true,
+      "states": [
+        {
+          "state_index": 0,
+          "state_id": "T0_initial",
+          "minute": 0,
+          "gif": "/patient-gifs/TRIAGE-018/state-0.gif",
+          "webp": "/patient-gifs/TRIAGE-018/state-0.webp",
+          "poster": "/patient-gifs/TRIAGE-018/state-0.png",
+          "gif_bytes": 492576,
+          "webp_bytes": 45686
+        },
+        {
+          "state_index": 1,
+          "state_id": "T6_event_1",
+          "minute": 6,
+          "gif": "/patient-gifs/TRIAGE-018/state-1.gif",
+          "webp": "/patient-gifs/TRIAGE-018/state-1.webp",
+          "poster": "/patient-gifs/TRIAGE-018/state-1.png",
+          "gif_bytes": 732886,
+          "webp_bytes": 87416
+        },
+        {
+          "state_index": 2,
+          "state_id": "T12_event_2",
+          "minute": 12,
+          "gif": "/patient-gifs/TRIAGE-018/state-2.gif",
+          "webp": "/patient-gifs/TRIAGE-018/state-2.webp",
+          "poster": "/patient-gifs/TRIAGE-018/state-2.png",
+          "gif_bytes": 748056,
+          "webp_bytes": 94754
+        }
+      ]
+    },
+    "TRIAGE-019": {
+      "case_name": "右下腹痛伴近晕厥、月经延迟待确认",
+      "is_dynamic": true,
+      "states": [
+        {
+          "state_index": 0,
+          "state_id": "T0_initial",
+          "minute": 0,
+          "gif": "/patient-gifs/TRIAGE-019/state-0.gif",
+          "webp": "/patient-gifs/TRIAGE-019/state-0.webp",
+          "poster": "/patient-gifs/TRIAGE-019/state-0.png",
+          "gif_bytes": 725517,
+          "webp_bytes": 107504
+        },
+        {
+          "state_index": 1,
+          "state_id": "T5_event_1",
+          "minute": 5,
+          "gif": "/patient-gifs/TRIAGE-019/state-1.gif",
+          "webp": "/patient-gifs/TRIAGE-019/state-1.webp",
+          "poster": "/patient-gifs/TRIAGE-019/state-1.png",
+          "gif_bytes": 729462,
+          "webp_bytes": 106808
+        },
+        {
+          "state_index": 2,
+          "state_id": "T10_event_2",
+          "minute": 10,
+          "gif": "/patient-gifs/TRIAGE-019/state-2.gif",
+          "webp": "/patient-gifs/TRIAGE-019/state-2.webp",
+          "poster": "/patient-gifs/TRIAGE-019/state-2.png",
+          "gif_bytes": 725137,
+          "webp_bytes": 104618
+        }
+      ]
+    },
+    "TRIAGE-020": {
+      "case_name": "多次呕吐腹泻伴脱水表现",
+      "is_dynamic": true,
+      "states": [
+        {
+          "state_index": 0,
+          "state_id": "T0_initial",
+          "minute": 0,
+          "gif": "/patient-gifs/TRIAGE-020/state-0.gif",
+          "webp": "/patient-gifs/TRIAGE-020/state-0.webp",
+          "poster": "/patient-gifs/TRIAGE-020/state-0.png",
+          "gif_bytes": 555477,
+          "webp_bytes": 50328
+        },
+        {
+          "state_index": 1,
+          "state_id": "T20_event_1",
+          "minute": 20,
+          "gif": "/patient-gifs/TRIAGE-020/state-1.gif",
+          "webp": "/patient-gifs/TRIAGE-020/state-1.webp",
+          "poster": "/patient-gifs/TRIAGE-020/state-1.png",
+          "gif_bytes": 697014,
+          "webp_bytes": 96026
+        },
+        {
+          "state_index": 2,
+          "state_id": "T35_event_2",
+          "minute": 35,
+          "gif": "/patient-gifs/TRIAGE-020/state-2.gif",
+          "webp": "/patient-gifs/TRIAGE-020/state-2.webp",
+          "poster": "/patient-gifs/TRIAGE-020/state-2.png",
+          "gif_bytes": 701733,
+          "webp_bytes": 100304
+        }
+      ]
+    },
+    "TRIAGE-021": {
+      "case_name": "轻度腹胀腹痛无压痛及全身异常",
+      "is_dynamic": false,
+      "states": [
+        {
+          "state_index": 0,
+          "state_id": "initial",
+          "minute": 0,
+          "gif": "/patient-gifs/TRIAGE-021/state-0.gif",
+          "webp": "/patient-gifs/TRIAGE-021/state-0.webp",
+          "poster": "/patient-gifs/TRIAGE-021/state-0.png",
+          "gif_bytes": 720433,
+          "webp_bytes": 56418
+        }
+      ]
+    },
+    "TRIAGE-022": {
+      "case_name": "车祸后意识模糊伴活动性出血",
+      "is_dynamic": false,
+      "states": [
+        {
+          "state_index": 0,
+          "state_id": "initial",
+          "minute": 0,
+          "gif": "/patient-gifs/TRIAGE-022/state-0.gif",
+          "webp": "/patient-gifs/TRIAGE-022/state-0.webp",
+          "poster": "/patient-gifs/TRIAGE-022/state-0.png",
+          "gif_bytes": 724970,
+          "webp_bytes": 125016
+        }
+      ]
+    },
+    "TRIAGE-023": {
+      "case_name": "老年跌倒头部外伤伴呕吐",
+      "is_dynamic": true,
+      "states": [
+        {
+          "state_index": 0,
+          "state_id": "T0_initial",
+          "minute": 0,
+          "gif": "/patient-gifs/TRIAGE-023/state-0.gif",
+          "webp": "/patient-gifs/TRIAGE-023/state-0.webp",
+          "poster": "/patient-gifs/TRIAGE-023/state-0.png",
+          "gif_bytes": 578440,
+          "webp_bytes": 56306
+        },
+        {
+          "state_index": 1,
+          "state_id": "T6_event_1",
+          "minute": 6,
+          "gif": "/patient-gifs/TRIAGE-023/state-1.gif",
+          "webp": "/patient-gifs/TRIAGE-023/state-1.webp",
+          "poster": "/patient-gifs/TRIAGE-023/state-1.png",
+          "gif_bytes": 760307,
+          "webp_bytes": 120024
+        },
+        {
+          "state_index": 2,
+          "state_id": "T12_event_2",
+          "minute": 12,
+          "gif": "/patient-gifs/TRIAGE-023/state-2.gif",
+          "webp": "/patient-gifs/TRIAGE-023/state-2.webp",
+          "poster": "/patient-gifs/TRIAGE-023/state-2.png",
+          "gif_bytes": 772342,
+          "webp_bytes": 122176
+        }
+      ]
+    },
+    "TRIAGE-024": {
+      "case_name": "前臂明显畸形、剧痛但末梢循环可",
+      "is_dynamic": true,
+      "states": [
+        {
+          "state_index": 0,
+          "state_id": "T0_initial",
+          "minute": 0,
+          "gif": "/patient-gifs/TRIAGE-024/state-0.gif",
+          "webp": "/patient-gifs/TRIAGE-024/state-0.webp",
+          "poster": "/patient-gifs/TRIAGE-024/state-0.png",
+          "gif_bytes": 534701,
+          "webp_bytes": 49176
+        },
+        {
+          "state_index": 1,
+          "state_id": "T15_event_1",
+          "minute": 15,
+          "gif": "/patient-gifs/TRIAGE-024/state-1.gif",
+          "webp": "/patient-gifs/TRIAGE-024/state-1.webp",
+          "poster": "/patient-gifs/TRIAGE-024/state-1.png",
+          "gif_bytes": 682087,
+          "webp_bytes": 100716
+        },
+        {
+          "state_index": 2,
+          "state_id": "T25_event_2",
+          "minute": 25,
+          "gif": "/patient-gifs/TRIAGE-024/state-2.gif",
+          "webp": "/patient-gifs/TRIAGE-024/state-2.webp",
+          "poster": "/patient-gifs/TRIAGE-024/state-2.png",
+          "gif_bytes": 676554,
+          "webp_bytes": 101106
+        }
+      ]
+    },
+    "TRIAGE-025": {
+      "case_name": "浅表切割伤少量出血",
+      "is_dynamic": false,
+      "states": [
+        {
+          "state_index": 0,
+          "state_id": "initial",
+          "minute": 0,
+          "gif": "/patient-gifs/TRIAGE-025/state-0.gif",
+          "webp": "/patient-gifs/TRIAGE-025/state-0.webp",
+          "poster": "/patient-gifs/TRIAGE-025/state-0.png",
+          "gif_bytes": 600432,
+          "webp_bytes": 42026
+        }
+      ]
+    },
+    "TRIAGE-026": {
+      "case_name": "踝关节扭伤可负重行走",
+      "is_dynamic": true,
+      "states": [
+        {
+          "state_index": 0,
+          "state_id": "T0_initial",
+          "minute": 0,
+          "gif": "/patient-gifs/TRIAGE-026/state-0.gif",
+          "webp": "/patient-gifs/TRIAGE-026/state-0.webp",
+          "poster": "/patient-gifs/TRIAGE-026/state-0.png",
+          "gif_bytes": 570364,
+          "webp_bytes": 45394
+        },
+        {
+          "state_index": 1,
+          "state_id": "T35_event_1",
+          "minute": 35,
+          "gif": "/patient-gifs/TRIAGE-026/state-1.gif",
+          "webp": "/patient-gifs/TRIAGE-026/state-1.webp",
+          "poster": "/patient-gifs/TRIAGE-026/state-1.png",
+          "gif_bytes": 693822,
+          "webp_bytes": 95236
+        },
+        {
+          "state_index": 2,
+          "state_id": "T60_event_2",
+          "minute": 60,
+          "gif": "/patient-gifs/TRIAGE-026/state-2.gif",
+          "webp": "/patient-gifs/TRIAGE-026/state-2.webp",
+          "poster": "/patient-gifs/TRIAGE-026/state-2.png",
+          "gif_bytes": 687956,
+          "webp_bytes": 95280
+        }
+      ]
+    },
+    "TRIAGE-027": {
+      "case_name": "高热寒战伴低血压和意识改变",
+      "is_dynamic": false,
+      "states": [
+        {
+          "state_index": 0,
+          "state_id": "initial",
+          "minute": 0,
+          "gif": "/patient-gifs/TRIAGE-027/state-0.gif",
+          "webp": "/patient-gifs/TRIAGE-027/state-0.webp",
+          "poster": "/patient-gifs/TRIAGE-027/state-0.png",
+          "gif_bytes": 512571,
+          "webp_bytes": 51130
+        }
+      ]
+    },
+    "TRIAGE-028": {
+      "case_name": "化疗后发热伴精神差",
+      "is_dynamic": true,
+      "states": [
+        {
+          "state_index": 0,
+          "state_id": "T0_initial",
+          "minute": 0,
+          "gif": "/patient-gifs/TRIAGE-028/state-0.gif",
+          "webp": "/patient-gifs/TRIAGE-028/state-0.webp",
+          "poster": "/patient-gifs/TRIAGE-028/state-0.png",
+          "gif_bytes": 499451,
+          "webp_bytes": 40736
+        },
+        {
+          "state_index": 1,
+          "state_id": "T6_event_1",
+          "minute": 6,
+          "gif": "/patient-gifs/TRIAGE-028/state-1.gif",
+          "webp": "/patient-gifs/TRIAGE-028/state-1.webp",
+          "poster": "/patient-gifs/TRIAGE-028/state-1.png",
+          "gif_bytes": 728332,
+          "webp_bytes": 87556
+        },
+        {
+          "state_index": 2,
+          "state_id": "T12_event_2",
+          "minute": 12,
+          "gif": "/patient-gifs/TRIAGE-028/state-2.gif",
+          "webp": "/patient-gifs/TRIAGE-028/state-2.webp",
+          "poster": "/patient-gifs/TRIAGE-028/state-2.png",
+          "gif_bytes": 730924,
+          "webp_bytes": 90562
+        }
+      ]
+    },
+    "TRIAGE-029": {
+      "case_name": "发热伴尿痛、心率增快但血压稳定",
+      "is_dynamic": true,
+      "states": [
+        {
+          "state_index": 0,
+          "state_id": "T0_initial",
+          "minute": 0,
+          "gif": "/patient-gifs/TRIAGE-029/state-0.gif",
+          "webp": "/patient-gifs/TRIAGE-029/state-0.webp",
+          "poster": "/patient-gifs/TRIAGE-029/state-0.png",
+          "gif_bytes": 531768,
+          "webp_bytes": 48190
+        },
+        {
+          "state_index": 1,
+          "state_id": "T20_event_1",
+          "minute": 20,
+          "gif": "/patient-gifs/TRIAGE-029/state-1.gif",
+          "webp": "/patient-gifs/TRIAGE-029/state-1.webp",
+          "poster": "/patient-gifs/TRIAGE-029/state-1.png",
+          "gif_bytes": 717209,
+          "webp_bytes": 90850
+        },
+        {
+          "state_index": 2,
+          "state_id": "T35_event_2",
+          "minute": 35,
+          "gif": "/patient-gifs/TRIAGE-029/state-2.gif",
+          "webp": "/patient-gifs/TRIAGE-029/state-2.webp",
+          "poster": "/patient-gifs/TRIAGE-029/state-2.png",
+          "gif_bytes": 710032,
+          "webp_bytes": 89510
+        }
+      ]
+    },
+    "TRIAGE-030": {
+      "case_name": "低热咽痛无呼吸困难",
+      "is_dynamic": true,
+      "states": [
+        {
+          "state_index": 0,
+          "state_id": "T0_initial",
+          "minute": 0,
+          "gif": "/patient-gifs/TRIAGE-030/state-0.gif",
+          "webp": "/patient-gifs/TRIAGE-030/state-0.webp",
+          "poster": "/patient-gifs/TRIAGE-030/state-0.png",
+          "gif_bytes": 605774,
+          "webp_bytes": 46900
+        },
+        {
+          "state_index": 1,
+          "state_id": "T40_event_1",
+          "minute": 40,
+          "gif": "/patient-gifs/TRIAGE-030/state-1.gif",
+          "webp": "/patient-gifs/TRIAGE-030/state-1.webp",
+          "poster": "/patient-gifs/TRIAGE-030/state-1.png",
+          "gif_bytes": 701145,
+          "webp_bytes": 85296
+        },
+        {
+          "state_index": 2,
+          "state_id": "T60_event_2",
+          "minute": 60,
+          "gif": "/patient-gifs/TRIAGE-030/state-2.gif",
+          "webp": "/patient-gifs/TRIAGE-030/state-2.webp",
+          "poster": "/patient-gifs/TRIAGE-030/state-2.png",
+          "gif_bytes": 702607,
+          "webp_bytes": 85466
+        }
+      ]
+    },
+    "TRIAGE-031": {
+      "case_name": "进食后全身瘙痒伴喉咙发紧、喘憋",
+      "is_dynamic": false,
+      "states": [
+        {
+          "state_index": 0,
+          "state_id": "initial",
+          "minute": 0,
+          "gif": "/patient-gifs/TRIAGE-031/state-0.gif",
+          "webp": "/patient-gifs/TRIAGE-031/state-0.webp",
+          "poster": "/patient-gifs/TRIAGE-031/state-0.png",
+          "gif_bytes": 587359,
+          "webp_bytes": 44722
+        }
+      ]
+    },
+    "TRIAGE-032": {
+      "case_name": "全身瘙痒伴风团样皮疹",
+      "is_dynamic": true,
+      "states": [
+        {
+          "state_index": 0,
+          "state_id": "T0_initial",
+          "minute": 0,
+          "gif": "/patient-gifs/TRIAGE-032/state-0.gif",
+          "webp": "/patient-gifs/TRIAGE-032/state-0.webp",
+          "poster": "/patient-gifs/TRIAGE-032/state-0.png",
+          "gif_bytes": 504057,
+          "webp_bytes": 51698
+        },
+        {
+          "state_index": 1,
+          "state_id": "T15_event_1",
+          "minute": 15,
+          "gif": "/patient-gifs/TRIAGE-032/state-1.gif",
+          "webp": "/patient-gifs/TRIAGE-032/state-1.webp",
+          "poster": "/patient-gifs/TRIAGE-032/state-1.png",
+          "gif_bytes": 692179,
+          "webp_bytes": 89118
+        },
+        {
+          "state_index": 2,
+          "state_id": "T25_event_2",
+          "minute": 25,
+          "gif": "/patient-gifs/TRIAGE-032/state-2.gif",
+          "webp": "/patient-gifs/TRIAGE-032/state-2.webp",
+          "poster": "/patient-gifs/TRIAGE-032/state-2.png",
+          "gif_bytes": 692526,
+          "webp_bytes": 88872
+        }
+      ]
+    },
+    "TRIAGE-033": {
+      "case_name": "意识模糊伴低血糖",
+      "is_dynamic": false,
+      "states": [
+        {
+          "state_index": 0,
+          "state_id": "initial",
+          "minute": 0,
+          "gif": "/patient-gifs/TRIAGE-033/state-0.gif",
+          "webp": "/patient-gifs/TRIAGE-033/state-0.webp",
+          "poster": "/patient-gifs/TRIAGE-033/state-0.png",
+          "gif_bytes": 463657,
+          "webp_bytes": 51802
+        }
+      ]
+    },
+    "TRIAGE-034": {
+      "case_name": "高血糖伴呕吐、深大呼吸和脱水",
+      "is_dynamic": true,
+      "states": [
+        {
+          "state_index": 0,
+          "state_id": "T0_initial",
+          "minute": 0,
+          "gif": "/patient-gifs/TRIAGE-034/state-0.gif",
+          "webp": "/patient-gifs/TRIAGE-034/state-0.webp",
+          "poster": "/patient-gifs/TRIAGE-034/state-0.png",
+          "gif_bytes": 581591,
+          "webp_bytes": 48966
+        },
+        {
+          "state_index": 1,
+          "state_id": "T6_event_1",
+          "minute": 6,
+          "gif": "/patient-gifs/TRIAGE-034/state-1.gif",
+          "webp": "/patient-gifs/TRIAGE-034/state-1.webp",
+          "poster": "/patient-gifs/TRIAGE-034/state-1.png",
+          "gif_bytes": 682664,
+          "webp_bytes": 103728
+        },
+        {
+          "state_index": 2,
+          "state_id": "T12_event_2",
+          "minute": 12,
+          "gif": "/patient-gifs/TRIAGE-034/state-2.gif",
+          "webp": "/patient-gifs/TRIAGE-034/state-2.webp",
+          "poster": "/patient-gifs/TRIAGE-034/state-2.png",
+          "gif_bytes": 694724,
+          "webp_bytes": 106142
+        }
+      ]
+    },
+    "TRIAGE-035": {
+      "case_name": "明确自杀意念伴具体计划",
+      "is_dynamic": true,
+      "states": [
+        {
+          "state_index": 0,
+          "state_id": "T0_initial",
+          "minute": 0,
+          "gif": "/patient-gifs/TRIAGE-035/state-0.gif",
+          "webp": "/patient-gifs/TRIAGE-035/state-0.webp",
+          "poster": "/patient-gifs/TRIAGE-035/state-0.png",
+          "gif_bytes": 480275,
+          "webp_bytes": 38780
+        },
+        {
+          "state_index": 1,
+          "state_id": "T5_event_1",
+          "minute": 5,
+          "gif": "/patient-gifs/TRIAGE-035/state-1.gif",
+          "webp": "/patient-gifs/TRIAGE-035/state-1.webp",
+          "poster": "/patient-gifs/TRIAGE-035/state-1.png",
+          "gif_bytes": 735256,
+          "webp_bytes": 86282
+        },
+        {
+          "state_index": 2,
+          "state_id": "T10_event_2",
+          "minute": 10,
+          "gif": "/patient-gifs/TRIAGE-035/state-2.gif",
+          "webp": "/patient-gifs/TRIAGE-035/state-2.webp",
+          "poster": "/patient-gifs/TRIAGE-035/state-2.png",
+          "gif_bytes": 712118,
+          "webp_bytes": 40330
+        }
+      ]
+    },
+    "TRIAGE-036": {
+      "case_name": "突发胸闷心悸伴明显焦虑",
+      "is_dynamic": true,
+      "states": [
+        {
+          "state_index": 0,
+          "state_id": "T0_initial",
+          "minute": 0,
+          "gif": "/patient-gifs/TRIAGE-036/state-0.gif",
+          "webp": "/patient-gifs/TRIAGE-036/state-0.webp",
+          "poster": "/patient-gifs/TRIAGE-036/state-0.png",
+          "gif_bytes": 565617,
+          "webp_bytes": 41582
+        },
+        {
+          "state_index": 1,
+          "state_id": "T15_event_1",
+          "minute": 15,
+          "gif": "/patient-gifs/TRIAGE-036/state-1.gif",
+          "webp": "/patient-gifs/TRIAGE-036/state-1.webp",
+          "poster": "/patient-gifs/TRIAGE-036/state-1.png",
+          "gif_bytes": 718361,
+          "webp_bytes": 92170
+        },
+        {
+          "state_index": 2,
+          "state_id": "T25_event_2",
+          "minute": 25,
+          "gif": "/patient-gifs/TRIAGE-036/state-2.gif",
+          "webp": "/patient-gifs/TRIAGE-036/state-2.webp",
+          "poster": "/patient-gifs/TRIAGE-036/state-2.png",
+          "gif_bytes": 706769,
+          "webp_bytes": 91526
+        }
+      ]
+    },
+    "TRIAGE-037": {
+      "case_name": "孕早期腹痛伴阴道流血",
+      "is_dynamic": true,
+      "states": [
+        {
+          "state_index": 0,
+          "state_id": "T0_initial",
+          "minute": 0,
+          "gif": "/patient-gifs/TRIAGE-037/state-0.gif",
+          "webp": "/patient-gifs/TRIAGE-037/state-0.webp",
+          "poster": "/patient-gifs/TRIAGE-037/state-0.png",
+          "gif_bytes": 553040,
+          "webp_bytes": 42804
+        },
+        {
+          "state_index": 1,
+          "state_id": "T5_event_1",
+          "minute": 5,
+          "gif": "/patient-gifs/TRIAGE-037/state-1.gif",
+          "webp": "/patient-gifs/TRIAGE-037/state-1.webp",
+          "poster": "/patient-gifs/TRIAGE-037/state-1.png",
+          "gif_bytes": 727539,
+          "webp_bytes": 92098
+        },
+        {
+          "state_index": 2,
+          "state_id": "T10_event_2",
+          "minute": 10,
+          "gif": "/patient-gifs/TRIAGE-037/state-2.gif",
+          "webp": "/patient-gifs/TRIAGE-037/state-2.webp",
+          "poster": "/patient-gifs/TRIAGE-037/state-2.png",
+          "gif_bytes": 716499,
+          "webp_bytes": 84114
+        }
+      ]
+    },
+    "TRIAGE-038": {
+      "case_name": "孕晚期头痛眼花伴血压升高",
+      "is_dynamic": true,
+      "states": [
+        {
+          "state_index": 0,
+          "state_id": "T0_initial",
+          "minute": 0,
+          "gif": "/patient-gifs/TRIAGE-038/state-0.gif",
+          "webp": "/patient-gifs/TRIAGE-038/state-0.webp",
+          "poster": "/patient-gifs/TRIAGE-038/state-0.png",
+          "gif_bytes": 530797,
+          "webp_bytes": 49958
+        },
+        {
+          "state_index": 1,
+          "state_id": "T5_event_1",
+          "minute": 5,
+          "gif": "/patient-gifs/TRIAGE-038/state-1.gif",
+          "webp": "/patient-gifs/TRIAGE-038/state-1.webp",
+          "poster": "/patient-gifs/TRIAGE-038/state-1.png",
+          "gif_bytes": 739739,
+          "webp_bytes": 100942
+        },
+        {
+          "state_index": 2,
+          "state_id": "T8_event_2",
+          "minute": 8,
+          "gif": "/patient-gifs/TRIAGE-038/state-2.gif",
+          "webp": "/patient-gifs/TRIAGE-038/state-2.webp",
+          "poster": "/patient-gifs/TRIAGE-038/state-2.png",
+          "gif_bytes": 736021,
+          "webp_bytes": 106586
+        }
+      ]
+    },
+    "TRIAGE-039": {
+      "case_name": "儿童高热后短暂抽搐已停止",
+      "is_dynamic": true,
+      "states": [
+        {
+          "state_index": 0,
+          "state_id": "T0_initial",
+          "minute": 0,
+          "gif": "/patient-gifs/TRIAGE-039/state-0.gif",
+          "webp": "/patient-gifs/TRIAGE-039/state-0.webp",
+          "poster": "/patient-gifs/TRIAGE-039/state-0.png",
+          "gif_bytes": 521351,
+          "webp_bytes": 46568
+        },
+        {
+          "state_index": 1,
+          "state_id": "T4_event_1",
+          "minute": 4,
+          "gif": "/patient-gifs/TRIAGE-039/state-1.gif",
+          "webp": "/patient-gifs/TRIAGE-039/state-1.webp",
+          "poster": "/patient-gifs/TRIAGE-039/state-1.png",
+          "gif_bytes": 690298,
+          "webp_bytes": 88364
+        },
+        {
+          "state_index": 2,
+          "state_id": "T7_event_2",
+          "minute": 7,
+          "gif": "/patient-gifs/TRIAGE-039/state-2.gif",
+          "webp": "/patient-gifs/TRIAGE-039/state-2.webp",
+          "poster": "/patient-gifs/TRIAGE-039/state-2.png",
+          "gif_bytes": 693119,
+          "webp_bytes": 89666
+        }
+      ]
+    },
+    "TRIAGE-040": {
+      "case_name": "儿童发热皮疹但精神尚可",
+      "is_dynamic": true,
+      "states": [
+        {
+          "state_index": 0,
+          "state_id": "T0_initial",
+          "minute": 0,
+          "gif": "/patient-gifs/TRIAGE-040/state-0.gif",
+          "webp": "/patient-gifs/TRIAGE-040/state-0.webp",
+          "poster": "/patient-gifs/TRIAGE-040/state-0.png",
+          "gif_bytes": 719818,
+          "webp_bytes": 64110
+        },
+        {
+          "state_index": 1,
+          "state_id": "T20_event_1",
+          "minute": 20,
+          "gif": "/patient-gifs/TRIAGE-040/state-1.gif",
+          "webp": "/patient-gifs/TRIAGE-040/state-1.webp",
+          "poster": "/patient-gifs/TRIAGE-040/state-1.png",
+          "gif_bytes": 676580,
+          "webp_bytes": 107700
+        },
+        {
+          "state_index": 2,
+          "state_id": "T35_event_2",
+          "minute": 35,
+          "gif": "/patient-gifs/TRIAGE-040/state-2.gif",
+          "webp": "/patient-gifs/TRIAGE-040/state-2.webp",
+          "poster": "/patient-gifs/TRIAGE-040/state-2.png",
+          "gif_bytes": 660745,
+          "webp_bytes": 101214
+        }
+      ]
+    },
+    "TRIAGE-041": {
+      "case_name": "高温环境后意识模糊伴高热",
+      "is_dynamic": false,
+      "states": [
+        {
+          "state_index": 0,
+          "state_id": "initial",
+          "minute": 0,
+          "gif": "/patient-gifs/TRIAGE-041/state-0.gif",
+          "webp": "/patient-gifs/TRIAGE-041/state-0.webp",
+          "poster": "/patient-gifs/TRIAGE-041/state-0.png",
+          "gif_bytes": 547662,
+          "webp_bytes": 53712
+        }
+      ]
+    },
+    "TRIAGE-042": {
+      "case_name": "高温运动后肌肉痉挛、头晕但意识清楚",
+      "is_dynamic": true,
+      "states": [
+        {
+          "state_index": 0,
+          "state_id": "T0_initial",
+          "minute": 0,
+          "gif": "/patient-gifs/TRIAGE-042/state-0.gif",
+          "webp": "/patient-gifs/TRIAGE-042/state-0.webp",
+          "poster": "/patient-gifs/TRIAGE-042/state-0.png",
+          "gif_bytes": 552908,
+          "webp_bytes": 51656
+        },
+        {
+          "state_index": 1,
+          "state_id": "T20_event_1",
+          "minute": 20,
+          "gif": "/patient-gifs/TRIAGE-042/state-1.gif",
+          "webp": "/patient-gifs/TRIAGE-042/state-1.webp",
+          "poster": "/patient-gifs/TRIAGE-042/state-1.png",
+          "gif_bytes": 697942,
+          "webp_bytes": 104400
+        },
+        {
+          "state_index": 2,
+          "state_id": "T35_event_2",
+          "minute": 35,
+          "gif": "/patient-gifs/TRIAGE-042/state-2.gif",
+          "webp": "/patient-gifs/TRIAGE-042/state-2.webp",
+          "poster": "/patient-gifs/TRIAGE-042/state-2.png",
+          "gif_bytes": 694682,
+          "webp_bytes": 101246
+        }
+      ]
+    },
+    "TRIAGE-043": {
+      "case_name": "洗澡后头痛恶心乏力",
+      "is_dynamic": true,
+      "states": [
+        {
+          "state_index": 0,
+          "state_id": "T0_initial",
+          "minute": 0,
+          "gif": "/patient-gifs/TRIAGE-043/state-0.gif",
+          "webp": "/patient-gifs/TRIAGE-043/state-0.webp",
+          "poster": "/patient-gifs/TRIAGE-043/state-0.png",
+          "gif_bytes": 405687,
+          "webp_bytes": 36472
+        },
+        {
+          "state_index": 1,
+          "state_id": "T6_event_1",
+          "minute": 6,
+          "gif": "/patient-gifs/TRIAGE-043/state-1.gif",
+          "webp": "/patient-gifs/TRIAGE-043/state-1.webp",
+          "poster": "/patient-gifs/TRIAGE-043/state-1.png",
+          "gif_bytes": 704121,
+          "webp_bytes": 75930
+        },
+        {
+          "state_index": 2,
+          "state_id": "T12_event_2",
+          "minute": 12,
+          "gif": "/patient-gifs/TRIAGE-043/state-2.gif",
+          "webp": "/patient-gifs/TRIAGE-043/state-2.webp",
+          "poster": "/patient-gifs/TRIAGE-043/state-2.png",
+          "gif_bytes": 693316,
+          "webp_bytes": 73954
+        }
+      ]
+    },
+    "TRIAGE-044": {
+      "case_name": "眼部化学品溅入后剧痛流泪",
+      "is_dynamic": false,
+      "states": [
+        {
+          "state_index": 0,
+          "state_id": "initial",
+          "minute": 0,
+          "gif": "/patient-gifs/TRIAGE-044/state-0.gif",
+          "webp": "/patient-gifs/TRIAGE-044/state-0.webp",
+          "poster": "/patient-gifs/TRIAGE-044/state-0.png",
+          "gif_bytes": 575209,
+          "webp_bytes": 48132
+        }
+      ]
+    },
+    "TRIAGE-045": {
+      "case_name": "老年鼻出血约40分钟未止",
+      "is_dynamic": true,
+      "states": [
+        {
+          "state_index": 0,
+          "state_id": "T0_initial",
+          "minute": 0,
+          "gif": "/patient-gifs/TRIAGE-045/state-0.gif",
+          "webp": "/patient-gifs/TRIAGE-045/state-0.webp",
+          "poster": "/patient-gifs/TRIAGE-045/state-0.png",
+          "gif_bytes": 567262,
+          "webp_bytes": 53052
+        },
+        {
+          "state_index": 1,
+          "state_id": "T15_event_1",
+          "minute": 15,
+          "gif": "/patient-gifs/TRIAGE-045/state-1.gif",
+          "webp": "/patient-gifs/TRIAGE-045/state-1.webp",
+          "poster": "/patient-gifs/TRIAGE-045/state-1.png",
+          "gif_bytes": 758220,
+          "webp_bytes": 105122
+        },
+        {
+          "state_index": 2,
+          "state_id": "T25_event_2",
+          "minute": 25,
+          "gif": "/patient-gifs/TRIAGE-045/state-2.gif",
+          "webp": "/patient-gifs/TRIAGE-045/state-2.webp",
+          "poster": "/patient-gifs/TRIAGE-045/state-2.png",
+          "gif_bytes": 774553,
+          "webp_bytes": 111092
+        }
+      ]
+    },
+    "TRIAGE-046": {
+      "case_name": "突发尿潴留伴下腹胀痛",
+      "is_dynamic": true,
+      "states": [
+        {
+          "state_index": 0,
+          "state_id": "T0_initial",
+          "minute": 0,
+          "gif": "/patient-gifs/TRIAGE-046/state-0.gif",
+          "webp": "/patient-gifs/TRIAGE-046/state-0.webp",
+          "poster": "/patient-gifs/TRIAGE-046/state-0.png",
+          "gif_bytes": 750858,
+          "webp_bytes": 96498
+        },
+        {
+          "state_index": 1,
+          "state_id": "T20_event_1",
+          "minute": 20,
+          "gif": "/patient-gifs/TRIAGE-046/state-1.gif",
+          "webp": "/patient-gifs/TRIAGE-046/state-1.webp",
+          "poster": "/patient-gifs/TRIAGE-046/state-1.png",
+          "gif_bytes": 769640,
+          "webp_bytes": 94738
+        },
+        {
+          "state_index": 2,
+          "state_id": "T35_event_2",
+          "minute": 35,
+          "gif": "/patient-gifs/TRIAGE-046/state-2.gif",
+          "webp": "/patient-gifs/TRIAGE-046/state-2.webp",
+          "poster": "/patient-gifs/TRIAGE-046/state-2.png",
+          "gif_bytes": 770627,
+          "webp_bytes": 89160
+        }
+      ]
+    },
+    "TRIAGE-047": {
+      "case_name": "搬重物后急性腰痛",
+      "is_dynamic": false,
+      "states": [
+        {
+          "state_index": 0,
+          "state_id": "initial",
+          "minute": 0,
+          "gif": "/patient-gifs/TRIAGE-047/state-0.gif",
+          "webp": "/patient-gifs/TRIAGE-047/state-0.webp",
+          "poster": "/patient-gifs/TRIAGE-047/state-0.png",
+          "gif_bytes": 706675,
+          "webp_bytes": 52472
+        }
+      ]
+    },
+    "TRIAGE-048": {
+      "case_name": "老年突发眩晕伴行走不稳",
+      "is_dynamic": true,
+      "states": [
+        {
+          "state_index": 0,
+          "state_id": "T0_initial",
+          "minute": 0,
+          "gif": "/patient-gifs/TRIAGE-048/state-0.gif",
+          "webp": "/patient-gifs/TRIAGE-048/state-0.webp",
+          "poster": "/patient-gifs/TRIAGE-048/state-0.png",
+          "gif_bytes": 559634,
+          "webp_bytes": 49466
+        },
+        {
+          "state_index": 1,
+          "state_id": "T6_event_1",
+          "minute": 6,
+          "gif": "/patient-gifs/TRIAGE-048/state-1.gif",
+          "webp": "/patient-gifs/TRIAGE-048/state-1.webp",
+          "poster": "/patient-gifs/TRIAGE-048/state-1.png",
+          "gif_bytes": 720635,
+          "webp_bytes": 103082
+        },
+        {
+          "state_index": 2,
+          "state_id": "T12_event_2",
+          "minute": 12,
+          "gif": "/patient-gifs/TRIAGE-048/state-2.gif",
+          "webp": "/patient-gifs/TRIAGE-048/state-2.webp",
+          "poster": "/patient-gifs/TRIAGE-048/state-2.png",
+          "gif_bytes": 719303,
+          "webp_bytes": 103784
+        }
+      ]
+    },
+    "TRIAGE-049": {
+      "case_name": "酒后呕吐伴嗜睡",
+      "is_dynamic": true,
+      "states": [
+        {
+          "state_index": 0,
+          "state_id": "T0_initial",
+          "minute": 0,
+          "gif": "/patient-gifs/TRIAGE-049/state-0.gif",
+          "webp": "/patient-gifs/TRIAGE-049/state-0.webp",
+          "poster": "/patient-gifs/TRIAGE-049/state-0.png",
+          "gif_bytes": 563029,
+          "webp_bytes": 44348
+        },
+        {
+          "state_index": 1,
+          "state_id": "T5_event_1",
+          "minute": 5,
+          "gif": "/patient-gifs/TRIAGE-049/state-1.gif",
+          "webp": "/patient-gifs/TRIAGE-049/state-1.webp",
+          "poster": "/patient-gifs/TRIAGE-049/state-1.png",
+          "gif_bytes": 710722,
+          "webp_bytes": 92008
+        },
+        {
+          "state_index": 2,
+          "state_id": "T10_event_2",
+          "minute": 10,
+          "gif": "/patient-gifs/TRIAGE-049/state-2.gif",
+          "webp": "/patient-gifs/TRIAGE-049/state-2.webp",
+          "poster": "/patient-gifs/TRIAGE-049/state-2.png",
+          "gif_bytes": 724855,
+          "webp_bytes": 91206
+        }
+      ]
+    },
+    "TRIAGE-050": {
+      "case_name": "骑车摔倒后膝部擦伤",
+      "is_dynamic": false,
+      "states": [
+        {
+          "state_index": 0,
+          "state_id": "initial",
+          "minute": 0,
+          "gif": "/patient-gifs/TRIAGE-050/state-0.gif",
+          "webp": "/patient-gifs/TRIAGE-050/state-0.webp",
+          "poster": "/patient-gifs/TRIAGE-050/state-0.png",
+          "gif_bytes": 566987,
+          "webp_bytes": 50188
+        }
+      ]
+    },
+    "TRIAGE-DYN-RLQ-001": {
+      "case_name": "右下腹痛候诊期间病情恶化",
+      "is_dynamic": true,
+      "states": [
+        {
+          "state_index": 0,
+          "state_id": "T0_initial",
+          "minute": 0,
+          "gif": "/patient-gifs/TRIAGE-DYN-RLQ-001/state-0.gif",
+          "webp": "/patient-gifs/TRIAGE-DYN-RLQ-001/state-0.webp",
+          "poster": "/patient-gifs/TRIAGE-DYN-RLQ-001/state-0.png",
+          "gif_bytes": 558297,
+          "webp_bytes": 40404
+        },
+        {
+          "state_index": 1,
+          "state_id": "T15_event_1",
+          "minute": 15,
+          "gif": "/patient-gifs/TRIAGE-DYN-RLQ-001/state-1.gif",
+          "webp": "/patient-gifs/TRIAGE-DYN-RLQ-001/state-1.webp",
+          "poster": "/patient-gifs/TRIAGE-DYN-RLQ-001/state-1.png",
+          "gif_bytes": 738620,
+          "webp_bytes": 89588
+        },
+        {
+          "state_index": 2,
+          "state_id": "T30_event_2",
+          "minute": 30,
+          "gif": "/patient-gifs/TRIAGE-DYN-RLQ-001/state-2.gif",
+          "webp": "/patient-gifs/TRIAGE-DYN-RLQ-001/state-2.webp",
+          "poster": "/patient-gifs/TRIAGE-DYN-RLQ-001/state-2.png",
+          "gif_bytes": 726178,
+          "webp_bytes": 85774
+        }
+      ]
+    },
+    "TRIAGE-STATIC-CHEST-II-001": {
+      "case_name": "胸骨后压榨样疼痛30分钟",
+      "is_dynamic": false,
+      "states": [
+        {
+          "state_index": 0,
+          "state_id": "initial",
+          "minute": 0,
+          "gif": "/patient-gifs/TRIAGE-STATIC-CHEST-II-001/state-0.gif",
+          "webp": "/patient-gifs/TRIAGE-STATIC-CHEST-II-001/state-0.webp",
+          "poster": "/patient-gifs/TRIAGE-STATIC-CHEST-II-001/state-0.png",
+          "gif_bytes": 565560,
+          "webp_bytes": 52982
+        }
+      ]
+    }
+  }
+}

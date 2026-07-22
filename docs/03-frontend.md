@@ -31,8 +31,8 @@ frontend/
     │   ├── TriageAdmin.jsx              # 教师管理
     │   ├── TriageTasks.jsx              # 学生任务
     │   └── TriageLearningPath.jsx       # 学习路径
-    ├── __tests__/ (4 文件, 26 tests)
-    ├── e2e/ (1 文件, 3 tests)
+    ├── __tests__/ (10 文件, 43 tests)
+    ├── e2e/ (4 文件, 7 tests)
     └── styles/triage.css
 ```
 
@@ -75,12 +75,12 @@ frontend/
 └── 提交分诊按钮
 ```
 
-## 测试 (29 tests 总计)
+## 测试 (48 tests 总计)
 
 | 层级 | 文件 | 测试 |
 |------|------|------|
-| Vitest | api.test.js | 9 |
-| Vitest | App.test.jsx | 5 |
-| Vitest | TriageCaseSelect.test.jsx | 3 |
-| Vitest | TriageDynamicTraining.test.jsx | 9 |
+| Vitest | src/__tests__/ | **41** |
 | E2E | dynamic-mvp.spec.js | **3** |
+| E2E | admin-smoke.spec.js | **1** |
+| E2E | student-task-smoke.spec.js | **1** |
+| E2E | task-assignment-flow.spec.js | **2** |

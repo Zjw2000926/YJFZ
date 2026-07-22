@@ -56,7 +56,7 @@
         "时间和发",
         "展速度"
       ],
-      "answer": "“我头痛，像以前偏头痛发作一样。”"
+      "answer": "下午慢慢开始疼的，一点点加重，跟以前犯偏头痛一个样。"
     },
     {
       "id": "q_002",
@@ -84,7 +84,7 @@
         "发热",
         "颈部僵硬"
       ],
-      "answer": "根据病例资料回答。"
+      "answer": "有点恶心但没吐，不发烧，脖子也不僵。"
     },
     {
       "id": "q_005",
@@ -95,7 +95,7 @@
         "言语异常",
         "视物异常"
       ],
-      "answer": "“我头痛，像以前偏头痛发作一样。”"
+      "answer": "手脚都有劲，说话清楚，看东西也没有重影。"
     },
     {
       "id": "q_006",
@@ -107,7 +107,7 @@
         "抗凝药使",
         "用或高血"
       ],
-      "answer": "普通成人"
+      "answer": "没磕没碰，没怀孕，平时不吃什么药，血压一直正常。"
     },
     {
       "id": "chief_complaint",
@@ -426,7 +426,7 @@
           "ask_onset_time"
         ],
         "answer_facts": [
-          "刚才开始的，大概十来分钟。"
+          "下午慢慢开始疼的，一点点加重，跟以前犯偏头痛一个样。"
         ],
         "is_required": true,
         "score_tags": [
@@ -441,7 +441,7 @@
           "ask_severity"
         ],
         "answer_facts": [
-          "疼痛评分约4.0分。"
+          "不是一下子疼到顶，是慢慢疼起来的。"
         ],
         "is_required": true,
         "score_tags": [
@@ -456,7 +456,7 @@
           "ask_severity"
         ],
         "answer_facts": [
-          "疼痛评分约4.0分。"
+          "不算，以前犯得厉害的时候比这次还疼。"
         ],
         "is_required": true,
         "score_tags": [
@@ -471,7 +471,7 @@
           "ask_children_fever"
         ],
         "answer_facts": [
-          "这个我说不太清楚。"
+          "有点恶心但没吐，不发烧，脖子也不僵。"
         ],
         "is_required": true,
         "score_tags": [
@@ -486,7 +486,7 @@
           "ask_chief_complaint"
         ],
         "answer_facts": [
-          "这个我说不太清楚。"
+          "手脚都有劲，说话清楚，看东西也没有重影。"
         ],
         "is_required": true,
         "score_tags": [
@@ -501,7 +501,7 @@
           "ask_past_history"
         ],
         "answer_facts": [
-          "普通成人"
+          "没磕没碰，没怀孕，平时不吃什么药，血压一直正常。"
         ],
         "is_required": true,
         "score_tags": [

@@ -215,13 +215,188 @@ def test_build_html_report_exports_full_student_report_sections():
             {"role": "patient", "content": "更疼了，头有点晕，还出冷汗。"},
         ],
         "actions": [
-            {"action_type": "notify_doctor", "payload": {"reason": "T30恶化"}, "created_at": "2026-06-28T08:08:00"},
+            {
+                "action_type": "notify_doctor",
+                "payload": {
+                    "reason": "T30恶化",
+                    "canonical_items": ["heart_rate_bpm", "blood_pressure_systolic"],
+                    "selected_option": "upgrade_notify_doctor",
+                    "source": "final_submit",
+                },
+                "created_at": "2026-06-28T08:08:00",
+            },
         ],
     }
     html = build_html_report(record)
-    for section in ["分诊决策对比", "训练流程概览", "分项评分", "评分证据明细", "专家反馈", "训练对话记录"]:
+    for section in ["分诊决策对比", "训练流程概览", "分项评分", "评分证据明细", "专家反馈", "训练对话记录", "原始操作记录"]:
         assert section in html
     for label in ["扣分点", "操作证据", "标准依据", "改进建议", "已完成证据"]:
         assert label in html
     for detail in ["患者面色苍白、冷汗", "T30重新测量HR/BP", "T30出现低血压趋势", "更疼了，头有点晕"]:
         assert detail in html
+    for readable_label in ["通知医生", "心率", "收缩压", "立即升级处理并通知医生", "最终提交"]:
+        assert readable_label in html
+    for internal_code in ["notify_doctor", "heart_rate_bpm", "blood_pressure_systolic", "upgrade_notify_doctor", "final_submit"]:
+        assert internal_code not in html
+
+
+def test_build_html_report_uses_timeline_actions_when_raw_actions_missing():
+    """真实训练记录可能只在 timeline_report 中保存操作时间线，导出不能漏掉原始操作记录。"""
+    record = {
+        "id": "timeline-actions-only",
+        "user_display_name": "测试学员",
+        "case_external_id": "TRIAGE-TEST",
+        "total_score": 88,
+        "pass_status": "good",
+        "timeline_report": {
+            "action_timeline": [
+                {
+                    "minute": 15,
+                    "action_type": "reassess",
+                    "detail": {"note": "主动复评并重新测量生命体征"},
+                    "is_correct": True,
+                },
+                {
+                    "minute": 30,
+                    "action_type": "notify_doctor",
+                    "detail": {"reason": "患者恶化，升级分诊"},
+                    "is_correct": True,
+                },
+            ],
+        },
+        "messages": [],
+    }
+    html = build_html_report(record)
+    assert "原始操作记录" in html
+    assert "候诊复评" in html
+    assert "主动复评并重新测量生命体征" in html
+    assert "通知医生" in html
+    assert "患者恶化，升级分诊" in html
+
+
+def test_build_html_report_humanizes_raw_action_payloads():
+    """报告留档应展示教学语义，不能把内部字段和选项编码直接导出。"""
+    record = {
+        "id": "humanized-actions",
+        "user_display_name": "测试学员",
+        "case_external_id": "TRIAGE-DYN",
+        "total_score": 86,
+        "detail_scores": {
+            "候诊复评与安全管理": {
+                "score": 8,
+                "max": 10,
+                "summary": "复评安排基本合理。",
+                "deduction_reasons": ["记录略少"],
+                "evidence": ["设置15分钟后复评"],
+                "criteria": [
+                    {
+                        "label": "设置合理复评时间",
+                        "score": 3,
+                        "max_score": 4,
+                        "met": True,
+                        "evidence": "选择15分钟后复评",
+                        "standard_basis": "动态病例候诊期间需按风险设置复评。",
+                    }
+                ],
+            }
+        },
+        "timeline_report": {
+            "timeline_nodes": [
+                {"label": "T15", "minute": 15, "event": "疼痛加重", "stage": "DETERIORATED", "student_action": "主动复评"},
+            ],
+            "action_timeline": [
+                {
+                    "minute": 15,
+                    "action_type": "follow_up_decision",
+                    "detail": {
+                        "selected_option": "reassess_15m",
+                        "reassessment_minutes": 15,
+                        "source": "follow_up_panel",
+                    },
+                    "is_correct": True,
+                }
+            ],
+            "vital_measurement_log": [
+                {
+                    "simulation_minute": 15,
+                    "result": {
+                        "heart_rate_bpm": 112,
+                        "blood_pressure_systolic": 98,
+                        "blood_pressure_diastolic": 62,
+                        "spo2_percent": 96,
+                    },
+                }
+            ],
+        },
+        "actions": [
+            {
+                "created_at": "2026-06-28T08:05:00",
+                "action_type": "observe_patient",
+                "payload": {
+                    "observation_ids": ["skin_perfusion", "breathing_effort"],
+                    "observations": [
+                        {
+                            "id": "skin_perfusion",
+                            "label": "皮肤灌注",
+                            "value": "皮肤湿冷",
+                            "is_abnormal": True,
+                            "source": "required_measurements.skin_perfusion",
+                        },
+                        {
+                            "id": "breathing_effort",
+                            "label": "呼吸状态",
+                            "value": "呼吸费力",
+                            "is_abnormal": True,
+                            "source": "required_measurements.respiratory_rate_bpm",
+                        },
+                    ],
+                },
+            },
+            {
+                "created_at": "2026-06-28T08:06:00",
+                "action_type": "follow_up_decision",
+                "payload": {
+                    "selected_option": "reassess_15m",
+                    "reassessment_minutes": 15,
+                    "activate_green_channel": False,
+                    "source": "follow_up_panel",
+                    "canonical_items": ["heart_rate_bpm", "blood_pressure_systolic", "spo2_percent"],
+                },
+            },
+        ],
+    }
+
+    html = build_html_report(record)
+
+    for expected in [
+        "候诊复评与安全管理",
+        "记录候诊/复评决策",
+        "选择的后续管理",
+        "15分钟后复评",
+        "复评时间",
+        "候诊复评面板",
+        "皮肤灌注：皮肤湿冷（异常）",
+        "呼吸状态：呼吸费力（异常）",
+        "心率",
+        "收缩压",
+        "SpO2",
+        "病情恶化",
+    ]:
+        assert expected in html
+
+    for internal_code in [
+        "observe_patient",
+        "follow_up_decision",
+        "selected_option",
+        "reassess_15m",
+        "reassessment_minutes",
+        "follow_up_panel",
+        "observation_ids",
+        "canonical_items",
+        "heart_rate_bpm",
+        "blood_pressure_systolic",
+        "spo2_percent",
+        "DETERIORATED",
+        "required_measurements",
+    ]:
+        assert internal_code not in html

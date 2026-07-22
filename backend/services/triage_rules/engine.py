@@ -28,6 +28,66 @@ def _load_mapping():
     return _mapping_cache
 
 
+def _standard_for_record(case_data: dict, record: dict) -> tuple[str, str]:
+    """Resolve the standard level/zone for the learner's current case stage.
+
+    Static cases always use ``standard_answer``. Dynamic cases use the latest
+    patient state reached by the simulation clock, so a correct T30 upgrade is
+    not compared with the T0 standard and mislabeled as over-triage.
+    """
+    standard = case_data.get("standard_answer") or {}
+    initial_level = (
+        case_data.get("standard_initial_triage_level")
+        or standard.get("triage_level")
+        or "Ⅳ级"
+    )
+    initial_zone = (
+        case_data.get("standard_initial_area")
+        or standard.get("triage_zone")
+        or "绿区"
+    )
+    is_dynamic = bool(
+        case_data.get("is_dynamic")
+        or case_data.get("is_dynamic_case")
+        or case_data.get("case_type") == "dynamic"
+        or (case_data.get("dynamic_timeline") or {}).get("enabled")
+    )
+    if not is_dynamic:
+        return initial_level, initial_zone
+
+    timeline_state = record.get("timeline_state") or {}
+    minute_value = record.get(
+        "simulation_minute",
+        timeline_state.get("current_simulated_minute", timeline_state.get("simulation_minute", 0)),
+    )
+    try:
+        current_minute = int(minute_value or 0)
+    except (TypeError, ValueError):
+        current_minute = 0
+
+    state_candidates = []
+    for patient_state in case_data.get("patient_states") or []:
+        try:
+            state_minute = int(patient_state.get("time_minute", 0) or 0)
+        except (TypeError, ValueError):
+            state_minute = 0
+        if state_minute <= current_minute:
+            state_candidates.append((state_minute, patient_state))
+    if state_candidates:
+        _, current_state = max(state_candidates, key=lambda item: item[0])
+        state_level = current_state.get("standard_triage_level")
+        state_zone = current_state.get("standard_area")
+        if state_level:
+            return state_level, state_zone or initial_zone
+
+    if record.get("status") in {"submitted", "scored", "completed"}:
+        return (
+            case_data.get("standard_final_triage_level") or initial_level,
+            case_data.get("standard_final_area") or initial_zone,
+        )
+    return initial_level, initial_zone
+
+
 def evaluate(case_data: dict, record: dict) -> RuleResult:
     """规则引擎主入口。
 
@@ -80,8 +140,7 @@ def evaluate(case_data: dict, record: dict) -> RuleResult:
 
     # 5. 标准答案
     standard = case_data.get("standard_answer", {})
-    std_level = standard.get("triage_level", "Ⅳ级")
-    std_zone = standard.get("triage_zone", "绿区")
+    std_level, std_zone = _standard_for_record(case_data, record)
 
     # 6. 等级比较
     student_level = record.get("final_level_selected", "Ⅳ级") or "Ⅳ级"

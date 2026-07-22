@@ -40,8 +40,7 @@
       "优先评估排尿时间、尿潴留程度、下腹膨隆、疼痛、发热、血尿和既往泌尿病史",
       "15–30分钟复评疼痛、BP、HR、体温、尿液情况、发热寒战和意识状态",
       "出现感染、高热、低血压、意识改变或严重血尿时重新分诊升级",
-      "标准防护，注意尿液接触防护、防跌倒和隐私保护",
-      "1."
+      "标准防护，注意尿液接触防护、防跌倒和隐私保护"
     ],
     "reassessment_plan": "",
     "communication_and_record": ""
@@ -56,7 +55,7 @@
         "最后一次",
         "排尿时间"
       ],
-      "answer": "“肚子胀得厉害，想尿尿不出来。”"
+      "answer": "最后一回尿是中午，打下午起就一滴都尿不出来了。"
     },
     {
       "id": "q_002",
@@ -66,7 +65,7 @@
         "出或少量",
         "滴尿"
       ],
-      "answer": "“肚子胀得厉害，想尿尿不出来。”"
+      "answer": "完全尿不出来，蹲半天就滴那么一两滴，憋得难受。"
     },
     {
       "id": "q_003",
@@ -83,7 +82,7 @@
         "血尿",
         "发热"
       ],
-      "answer": "根据病例资料回答。"
+      "answer": "之前尿里没见过血；不发烧，也没打寒战。"
     },
     {
       "id": "q_005",
@@ -92,7 +91,7 @@
         "腰痛",
         "恶心呕吐"
       ],
-      "answer": "“肚子胀得厉害，想尿尿不出来。”"
+      "answer": "腰不怎么疼，就是胀得有点恶心，没吐。"
     },
     {
       "id": "q_006",
@@ -104,7 +103,7 @@
         "近期导尿",
         "泌尿操作"
       ],
-      "answer": "老年人"
+      "answer": "前列腺肥大好几年了，尿一直不痛快；没长过结石，也没导过尿。"
     },
     {
       "id": "q_007",
@@ -115,7 +114,7 @@
         "神经系统",
         "症状"
       ],
-      "answer": "老年人"
+      "answer": "就吃降压降糖那些老药；腿脚不麻，身上没别的新毛病。"
     },
     {
       "id": "chief_complaint",
@@ -434,7 +433,7 @@
           "ask_onset_time"
         ],
         "answer_facts": [
-          "刚才开始的，大概十来分钟。"
+          "最后一回尿是中午，打下午起就一滴都尿不出来了。"
         ],
         "is_required": true,
         "score_tags": [
@@ -449,7 +448,7 @@
           "ask_chief_complaint"
         ],
         "answer_facts": [
-          "这个我说不太清楚。"
+          "完全尿不出来，蹲半天就滴那么一两滴，憋得难受。"
         ],
         "is_required": true,
         "score_tags": [
@@ -464,7 +463,7 @@
           "ask_severity"
         ],
         "answer_facts": [
-          "疼痛评分约8.0分。"
+          "胀得像要炸开，疼得我坐不住，得有八分了。"
         ],
         "is_required": true,
         "score_tags": [
@@ -479,7 +478,7 @@
           "ask_children_fever"
         ],
         "answer_facts": [
-          "这个我说不太清楚。"
+          "之前尿里没见过血；不发烧，也没打寒战。"
         ],
         "is_required": true,
         "score_tags": [
@@ -494,7 +493,7 @@
           "ask_accompanying"
         ],
         "answer_facts": [
-          "没有特别的其他不舒服。"
+          "腰不怎么疼，就是胀得有点恶心，没吐。"
         ],
         "is_required": true,
         "score_tags": [
@@ -509,7 +508,7 @@
           "ask_past_history"
         ],
         "answer_facts": [
-          "老年人"
+          "前列腺肥大好几年了，尿一直不痛快；没长过结石，也没导过尿。"
         ],
         "is_required": true,
         "score_tags": [
@@ -524,7 +523,7 @@
           "ask_medication"
         ],
         "answer_facts": [
-          "老年人"
+          "就吃降压降糖那些老药；腿脚不麻，身上没别的新毛病。"
         ],
         "is_required": true,
         "score_tags": [
@@ -1012,23 +1011,14 @@
   "feedback": {
     "correct_points": "识别老年尿不出伴下腹剧痛需要Ⅲ级评估和复评。",
     "risk_if_missed": "漏问最后排尿、发热、血尿、腰痛和近期泌尿操作，会低估泌尿 急症或感染风险。",
-    "key_red_flag": "完全尿不出、下腹剧痛、发热寒战、血压下降、GCS下降和皮肤湿 冷。",
+    "key_red_flag": "完全尿不出、下腹剧痛、发热寒战、血压下降、GCS下降和皮肤湿冷。",
     "reason_for_triage_level": "初始无休克和感染表现，为Ⅲ级；动态发热后Ⅱ级，低血压和意识变化后 Ⅰ级。",
     "correct_triage_logic": "下腹痛必须询问排尿；泌尿症状要结合疼痛、体温和循环状态。",
     "recommended_remediation": [
       "尿潴留分诊",
       "泌尿感染红旗",
       "隐私沟通",
-      "动态复评",
-      "十二",
-      "输出限制 不要写治疗处方",
-      "不要写药物剂量",
-      "不要把病例写成医生诊断题",
-      "不要让虚拟患者一开始暴露所有关键信息",
-      "不要省略评分细则",
-      "不要使用真实患者隐私信息",
-      "不要让评分标准过于笼统",
-      "本病例可以直接录入系统病例库"
+      "动态复评"
     ]
   },
   "review_status": {
@@ -1093,8 +1083,7 @@
       "优先评估排尿时间、尿潴留程度、下腹膨隆、疼痛、发热、血尿和既往泌尿病史",
       "15–30分钟复评疼痛、BP、HR、体温、尿液情况、发热寒战和意识状态",
       "出现感染、高热、低血压、意识改变或严重血尿时重新分诊升级",
-      "标准防护，注意尿液接触防护、防跌倒和隐私保护",
-      "1."
+      "标准防护，注意尿液接触防护、防跌倒和隐私保护"
     ],
     "communication_points": [
       "询问排尿问题时保护隐私",
@@ -1172,7 +1161,8 @@
         "scheduled_minute": 20,
         "event_description": "疼痛加重至9/10，出现寒战，T 38.2℃，HR 118次/分，BP 108/66 mmHg，GCS 15分。",
         "visible_to_student": true,
-        "student_prompt": "请关注患者病情变化"
+        "student_prompt": "请关注患者病情变化",
+        "patient_state_id": "T20_event_1"
       },
       {
         "event_id": "event_002",
@@ -1192,7 +1182,8 @@
         "event_description": "面色差，BP 86/52 mmHg，HR 132次/分，GCS 13分，皮肤湿冷，寒战明显。",
         "visible_to_student": true,
         "student_prompt": "请关注患者病情变化",
-        "severe_error_code": "NO_REASSESS_AFTER_WORSENING"
+        "severe_error_code": "NO_REASSESS_AFTER_WORSENING",
+        "patient_state_id": "T35_event_2"
       }
     ],
     "reassessment_required_items": [

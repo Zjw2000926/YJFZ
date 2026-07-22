@@ -4,6 +4,10 @@ const colorMap = {
   amber: { bg: "var(--color-warning-soft)", color: "var(--color-warning)" },
   red: { bg: "var(--color-danger-soft)", color: "var(--color-danger)" },
   teal: { bg: "var(--color-clinical-soft)", color: "var(--color-clinical)" },
+  orange: { bg: "#fff7ed", color: "#c2410c" },
+  purple: { bg: "#f5f3ff", color: "#6d28d9" },
+  indigo: { bg: "#eef2ff", color: "#4338ca" },
+  gray: { bg: "#f3f4f6", color: "#4b5563" },
 };
 
 export default function StatCard({ icon: Icon, value, label, color = "blue", trend, onClick, style }) {

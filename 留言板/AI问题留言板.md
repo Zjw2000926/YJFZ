@@ -22,7 +22,7 @@
 - `frontend`: `npm.cmd run build` 通过。
 - `frontend`: `npm.cmd run lint` 失败，当前有 6 个 errors 和 6 个 warnings。
 - `frontend`: `npm.cmd run test` 失败，原因是没有任何 `*.test` 或 `*.spec` 文件。
-- 接口冒烟：学生账号 `student1/123456` 的登录、病例列表、训练开始、观察、测量、提交评分均返回 200。
+- 接口冒烟：学员演示账号的登录、病例列表、训练开始、观察、测量、提交评分均返回 200。
 - 教师端关键接口：`GET /api/triage/training/records/all` 当前返回 404。
 
 注意：PowerShell 输出中文时可能出现乱码，但用 Python 按 UTF-8 读取源码可确认源文件中文正常，不要把终端显示乱码当作源码损坏。
@@ -70,7 +70,7 @@
 ```powershell
 cd backend
 pytest -q
-python -c "from fastapi.testclient import TestClient; from main import app; c=TestClient(app); c.__enter__(); t=c.post('/api/auth/login', json={'username':'admin','password':'admin123'}).json()['access_token']; h={'Authorization':'Bearer '+t}; print(c.get('/api/triage/training/records/all', headers=h).status_code); c.__exit__(None,None,None)"
+python -c "from fastapi.testclient import TestClient; from main import app; c=TestClient(app); c.__enter__(); t=c.post('/api/auth/login', json={'username':'<teacher-demo-user>','password':'<teacher-demo-password>'}).json()['access_token']; h={'Authorization':'Bearer '+t}; print(c.get('/api/triage/training/records/all', headers=h).status_code); c.__exit__(None,None,None)"
 ```
 
 期望最后输出 `200`。
@@ -161,7 +161,7 @@ python -c "from fastapi.testclient import TestClient; from main import app; c=Te
 
 1. 运行 `start.bat`。
 2. 打开 `http://localhost:3010` 或统一后的前端端口。
-3. 登录 `student1/123456`。
+3. 使用学员演示账号登录。
 4. 打开浏览器网络面板，确认 `/api/auth/login` 和 `/api/triage/cases` 返回 200。
 
 ---
@@ -300,7 +300,7 @@ npm.cmd run test
 
 ### 证据
 
-学生账号 `student1/123456` 当前请求结果：
+学员演示账号当前请求结果：
 
 - `GET /api/triage/stats/overview` 返回 200。
 - `GET /api/triage/stats/error-types` 返回 200。
@@ -524,9 +524,8 @@ pytest -q
 ### 建议 README 内容
 
 1. 系统目标：预检分诊训练系统，非真实临床用途。
-2. 默认账号：
-   - 教师：`admin/admin123`
-   - 学生：`student1/123456`
+2. 演示账号：
+   - 教师和学生演示账号口令由部署/培训管理员提供，不写入公开文档。
 3. 本地启动：
    - 后端端口。
    - 前端端口。
@@ -554,4 +553,3 @@ pytest -q
 4. 不要因为终端中文乱码就批量改源码编码。用 Python `Path(...).read_text(encoding="utf-8")` 或 `unicode_escape` 先确认。
 5. 修 Docker 数据目录时，优先保持病例库只读，运行时数据可写。
 6. 修权限问题时，先定清楚教师、学生分别能看什么数据，再写测试锁住边界。
-

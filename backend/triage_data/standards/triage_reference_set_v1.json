@@ -1,0 +1,35 @@
+{
+  "id": "triage_reference_set_v1",
+  "version": "1.0",
+  "verified_on": "2026-07-16",
+  "scope_note": "这些资料用于教学解释、病例审核和规则设计溯源，不直接替代本系统四级病例标准答案，也不用于真实临床决策。",
+  "references": [
+    {
+      "id": "ENA_ESI_5",
+      "organization": "Emergency Nurses Association",
+      "title": "Emergency Severity Index Handbook, Fifth Edition",
+      "edition": "5",
+      "published": "2023-03-28",
+      "url": "https://www.ena.org/news-publications/newsroom/ena-updates-emergency-severity-index-resources-improve-patient-triage",
+      "teaching_use": ["第一眼评估", "高危状态识别", "生命体征危险区", "资源需求思路"]
+    },
+    {
+      "id": "ACEM_ATS_G24_V6",
+      "organization": "Australasian College for Emergency Medicine",
+      "title": "Guidelines for the Implementation of the Australasian Triage Scale in Emergency Departments",
+      "edition": "G24 v6",
+      "published": "2023-11",
+      "url": "https://acem.org.au/Content-Sources/Advancing-Emergency-Medicine/Better-Outcomes-for-Patients/Triage",
+      "teaching_use": ["临床紧急度", "最大等待时间", "候诊安全", "处置区域一致性"]
+    },
+    {
+      "id": "CTAS_2025",
+      "organization": "CTAS National Advisory Committee / CAEP / NENA",
+      "title": "Canadian Emergency Department Triage and Acuity Scale Guidelines 2025",
+      "edition": "2025",
+      "published": "2025-10",
+      "url": "https://doi.org/10.1007/s43678-025-00996-1",
+      "teaching_use": ["主诉与修饰因子", "风险与照护需求", "候诊复评", "动态重新分诊"]
+    }
+  ]
+}

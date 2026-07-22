@@ -33,16 +33,22 @@ TRANSITIONS = {
         "first_look": Stage.FIRST_LOOK,
         "start_history": Stage.HISTORY_TAKING,
         "measure_vitals": Stage.INITIAL_VITALS,
+        "initial_triage": Stage.INITIAL_TRIAGE,
     },
     Stage.FIRST_LOOK: {
+        "first_look": Stage.FIRST_LOOK,
         "start_history": Stage.HISTORY_TAKING,
         "measure_vitals": Stage.INITIAL_VITALS,
+        "initial_triage": Stage.INITIAL_TRIAGE,
     },
     Stage.HISTORY_TAKING: {
+        "start_history": Stage.HISTORY_TAKING,
         "measure_vitals": Stage.INITIAL_VITALS,
         "first_look": Stage.HISTORY_TAKING,  # 可从问诊返回观察
+        "initial_triage": Stage.INITIAL_TRIAGE,
     },
     Stage.INITIAL_VITALS: {
+        "measure_vitals": Stage.INITIAL_VITALS,
         "initial_triage": Stage.INITIAL_TRIAGE,
         "start_history": Stage.HISTORY_TAKING,  # 可回退补充问诊
     },
@@ -53,25 +59,48 @@ TRANSITIONS = {
     },
     Stage.WAITING: {
         "advance_time": Stage.WAITING,
+        "start_history": Stage.REASSESSMENT,
+        "first_look": Stage.REASSESSMENT,
+        "measure_vitals": Stage.REASSESSMENT,
         "reassessment_due": Stage.REASSESSMENT_DUE,
         "deteriorated": Stage.DETERIORATED,
         "reassess": Stage.REASSESSMENT,
+        "notify_doctor": Stage.FINAL_DISPOSITION,
+        "record_notes": Stage.FINAL_DISPOSITION,
+        "final_disposition": Stage.FINAL_DISPOSITION,
         "submit": Stage.COMPLETED,
     },
     Stage.REASSESSMENT_DUE: {
+        "start_history": Stage.REASSESSMENT,
+        "first_look": Stage.REASSESSMENT,
+        "measure_vitals": Stage.REASSESSMENT,
         "reassess": Stage.REASSESSMENT,
         "re_triage": Stage.RE_TRIAGE,
         "deteriorated": Stage.DETERIORATED,
+        "notify_doctor": Stage.FINAL_DISPOSITION,
+        "record_notes": Stage.FINAL_DISPOSITION,
         "submit": Stage.COMPLETED,
     },
     Stage.DETERIORATED: {
+        "start_history": Stage.REASSESSMENT,
+        "first_look": Stage.REASSESSMENT,
+        "measure_vitals": Stage.REASSESSMENT,
         "reassess": Stage.REASSESSMENT,
         "re_triage": Stage.RE_TRIAGE,
+        "notify_doctor": Stage.FINAL_DISPOSITION,
+        "record_notes": Stage.FINAL_DISPOSITION,
         "submit": Stage.COMPLETED,
     },
     Stage.REASSESSMENT: {
+        "start_history": Stage.REASSESSMENT,
+        "first_look": Stage.REASSESSMENT,
+        "measure_vitals": Stage.REASSESSMENT,
+        "reassess": Stage.REASSESSMENT,
+        "advance_time": Stage.WAITING,
         "re_triage": Stage.RE_TRIAGE,
         "notify_doctor": Stage.FINAL_DISPOSITION,
+        "record_notes": Stage.FINAL_DISPOSITION,
+        "final_disposition": Stage.FINAL_DISPOSITION,
         "submit": Stage.COMPLETED,
     },
     Stage.RE_TRIAGE: {
@@ -81,7 +110,9 @@ TRANSITIONS = {
         "submit": Stage.COMPLETED,
     },
     Stage.FINAL_DISPOSITION: {
+        "notify_doctor": Stage.FINAL_DISPOSITION,
         "record_notes": Stage.FINAL_DISPOSITION,
+        "final_disposition": Stage.FINAL_DISPOSITION,
         "submit": Stage.COMPLETED,
     },
     Stage.COMPLETED: {},
@@ -168,6 +199,11 @@ class PatientStateMachine:
     def mark_reassessment_complete(self):
         """标记复评完成"""
         self.timeline["reassessment_completed"] = True
+        self.timeline["reassessment_due"] = False
+        self.timeline["reassessment_on_time"] = not bool(self.timeline.get("reassessment_overdue"))
+        self.timeline["last_reassessment_minute"] = self.simulation_minute
+        if self.current_stage in (Stage.WAITING.value, Stage.REASSESSMENT_DUE.value, Stage.DETERIORATED.value):
+            self._set_stage(Stage.REASSESSMENT, "reassess")
 
     def mark_reassessment_overdue(self):
         """标记复评逾期"""

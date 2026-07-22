@@ -14,6 +14,7 @@ import { isTrainingRecordExpired } from "../../utils/trainingTimer";
 
 const MODES = { practice: "练习", exam: "考核", osce: "OSCE" };
 const MODE_COLORS = { practice: "info", exam: "danger", osce: "warning" };
+const ASSESSMENT_MODES = new Set(["exam", "osce"]);
 
 export default function TriageTasks({ user, onLogout }) {
   const [tasks, setTasks] = useState([]);
@@ -91,7 +92,7 @@ export default function TriageTasks({ user, onLogout }) {
             const allCasesDone = caseIds.length > 0 && completedCount === caseIds.length;
             const actionText = allCasesDone ? "查看病例" : "选择病例";
             return (
-              <Card key={t.id} style={{ marginBottom: 8 }}>
+              <Card key={t.id} data-testid={`task-card-${t.id}`} style={{ marginBottom: 8 }}>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                   <div>
                     <div style={{ fontWeight: 700, fontSize: "0.85rem" }}>{t.title}</div>
@@ -99,13 +100,13 @@ export default function TriageTasks({ user, onLogout }) {
                       <Badge variant={MODE_COLORS[t.mode] || "info"}>{MODES[t.mode] || t.mode}</Badge>
                       {" "}限时{t.time_limit_minutes || 8}分钟 · {(t.case_external_ids || []).length}题
                       {caseIds.length > 0 && <span style={{ marginLeft: 8 }}>已完成 {completedCount}/{caseIds.length}</span>}
-                      {t.mode === "exam" && <span style={{ color: "#dc2626", marginLeft: 8 }}><AlertTriangle size={10} /> 提交后不可修改</span>}
+                      {ASSESSMENT_MODES.has(t.mode) && <span style={{ color: "#dc2626", marginLeft: 8 }}><AlertTriangle size={10} /> 提交后不可修改</span>}
                     </div>
                   </div>
                   <div style={{ textAlign: "right" }}>
                     <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
                       {allCasesDone && <Badge variant="success">已完成 {myAssign?.best_score ?? ""}分</Badge>}
-                      <Button size="sm" onClick={() => startTask(t)} disabled={caseIds.length === 0}>{actionText}</Button>
+                      <Button size="sm" data-testid={`open-task-${t.id}`} onClick={() => startTask(t)} disabled={caseIds.length === 0}>{actionText}</Button>
                     </div>
                   </div>
                 </div>
@@ -129,7 +130,7 @@ export default function TriageTasks({ user, onLogout }) {
               const isDone = Boolean(doneRecord);
               const canContinue = Boolean(inProgressRecord);
               return (
-                <div key={caseId} style={{ border: "1px solid #e5e7eb", borderRadius: 8, padding: 12, display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
+                <div key={caseId} data-testid={`task-case-${caseId}`} style={{ border: "1px solid #e5e7eb", borderRadius: 8, padding: 12, display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
                   <div style={{ minWidth: 220 }}>
                     <div style={{ fontWeight: 700, fontSize: "0.86rem" }}>{index + 1}. {c?.display_name || caseId}</div>
                     <div style={{ fontSize: "0.72rem", color: "#6b7280", marginTop: 4 }}>
@@ -145,7 +146,7 @@ export default function TriageTasks({ user, onLogout }) {
                     )}
                     <Button
                       size="sm"
-                      disabled={isDone && selectedTask.mode === "exam" && !selectedTask.allow_retry}
+                      disabled={isDone && ASSESSMENT_MODES.has(selectedTask.mode) && !selectedTask.allow_retry}
                       onClick={() => navigate(canContinue ? getResumeUrl(selectedTask, caseId, inProgressRecord.id) : getStartUrl(selectedTask, caseId))}
                     >
                       {canContinue ? "继续" : expiredRecord ? "重新开始" : isDone ? "重新训练" : "开始"}

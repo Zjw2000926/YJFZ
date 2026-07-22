@@ -1,10 +1,12 @@
 # -*- coding: utf-8 -*-
 
 from services.feedback_evidence import (
+    FEEDBACK_EVIDENCE_VERSION,
     build_feedback_evidence,
     filter_missed_measurements,
     filter_missed_red_flags,
     filter_missed_slots,
+    normalize_feedback_text,
 )
 from services.triage_repository import get_case
 from services.triage_scoring_real_rubric import score_triage_real_rubric
@@ -90,6 +92,47 @@ def test_expert_feedback_measurement_aliases_and_red_flags_are_conversation_awar
     assert "大汗和濒死感" not in missed_text
 
 
+def test_feedback_patient_reply_evidence_does_not_become_student_action_credit():
+    case = {
+        "dialogue_state_machine": {
+            "slots": [
+                {
+                    "slot_id": "history_bundle",
+                    "label": "past_history medication allergy",
+                    "is_required": True,
+                }
+            ]
+        },
+        "red_flags": ["shock_low_bp"],
+    }
+    record = {
+        "messages": [
+            {"role": "student", "content": "anything else?"},
+            {
+                "role": "patient",
+                "content": "past_history includes hypertension; medication is antihypertensive; allergy none; shock_low_bp noted.",
+            },
+        ],
+        "student_actions": [],
+    }
+
+    # The learner-scoring path keeps patient-only facts out of active
+    # history-taking credit.
+    assert filter_missed_slots(case, record) == ["past_history medication allergy"]
+    assert filter_missed_red_flags(case["red_flags"], record) == ["shock_low_bp"]
+
+    # Patient speech can still be inspected explicitly for audit/debugging, but
+    # production feedback does not award it as learner evidence.
+    assert filter_missed_slots(case, record, include_patient=True) == []
+    assert filter_missed_red_flags(case["red_flags"], record, include_patient=True) == []
+    evidence = build_feedback_evidence(case, record)
+    assert "past_history medication allergy" not in evidence["covered_items"]
+    assert "shock_low_bp" not in evidence["covered_items"]
+    audit_evidence = build_feedback_evidence(case, record, include_patient=True)
+    assert "past_history medication allergy" in audit_evidence["covered_items"]
+    assert "shock_low_bp" in audit_evidence["covered_items"]
+
+
 def test_real_rubric_feedback_does_not_list_covered_dialogue_as_omitted():
     case = get_case("TRIAGE-001")
     record = _covered_chest_pain_record()
@@ -102,9 +145,15 @@ def test_real_rubric_feedback_does_not_list_covered_dialogue_as_omitted():
         + feedback.get("missed_red_flags", [])
     )
 
-    assert feedback["feedback_version"] == "conversation_evidence_v1"
+    assert feedback["feedback_version"] == FEEDBACK_EVIDENCE_VERSION
     assert feedback["feedback_evidence"]["covered_items"]
     assert "胸痛开始时间" not in missed_text
     assert "大汗、恶心、 晕厥、气促" not in missed_text
     assert "既往冠心病、高血压、糖尿病、吸烟史" not in missed_text
     assert "SpO" not in missed_text
+
+
+def test_feedback_text_normalization_removes_import_artifacts_only():
+    raw = "高血 压提示高危，需重点识 别。10."
+    assert normalize_feedback_text(raw) == "高血压提示高危，需重点识别。"
+    assert normalize_feedback_text("建议10分钟内复评。") == "建议10分钟内复评。"

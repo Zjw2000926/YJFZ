@@ -74,7 +74,7 @@
         "头痛是否",
         "加重"
       ],
-      "answer": "“头晕，想吐，头这里撞到了。”"
+      "answer": "儿子说：吐了一回；她老说头晕，问她头疼不疼，她说越来越沉。"
     },
     {
       "id": "q_004",
@@ -83,7 +83,7 @@
         "用抗凝",
         "抗血小板"
       ],
-      "answer": "“头晕，想吐，头这里撞到了。”"
+      "answer": "儿子说：她心脏不太好，一直吃着一种防血栓稀释血的药，名字我记不清。"
     },
     {
       "id": "q_005",
@@ -94,7 +94,7 @@
         "言语异常",
         "视物异常"
       ],
-      "answer": "“头晕，想吐，头这里撞到了。”"
+      "answer": "儿子说：手脚还能动，说话跟平时一样，没说看东西有重影。"
     },
     {
       "id": "q_006",
@@ -105,7 +105,7 @@
         "髋部疼痛",
         "或其他损"
       ],
-      "answer": "“头晕，想吐，头这里撞到了。”"
+      "answer": "儿子说：脖子胸口都没喊疼，就头上撞的那块疼，腿脚走路跟平时一样。"
     },
     {
       "id": "chief_complaint",
@@ -451,7 +451,7 @@
           "ask_aggravating_relieving"
         ],
         "answer_facts": [
-          "按压和活动时更痛，安静不动稍好。"
+          "儿子说：吐了一回；她老说头晕，问她头疼不疼，她说越来越沉。"
         ],
         "is_required": true,
         "score_tags": [
@@ -466,7 +466,7 @@
           "ask_medication"
         ],
         "answer_facts": [
-          "这个我说不太清楚。"
+          "儿子说：她心脏不太好，一直吃着一种防血栓稀释血的药，名字我记不清。"
         ],
         "is_required": true,
         "score_tags": [
@@ -481,7 +481,7 @@
           "ask_chief_complaint"
         ],
         "answer_facts": [
-          "这个我说不太清楚。"
+          "儿子说：手脚还能动，说话跟平时一样，没说看东西有重影。"
         ],
         "is_required": true,
         "score_tags": [
@@ -496,7 +496,7 @@
           "ask_accompanying"
         ],
         "answer_facts": [
-          "这个我说不太清楚。"
+          "儿子说：脖子胸口都没喊疼，就头上撞的那块疼，腿脚走路跟平时一样。"
         ],
         "is_required": true,
         "score_tags": [
@@ -1016,9 +1016,6 @@
       "瞳孔观察",
       "抗凝药风险",
       "动态复评",
-      "十二",
-      "输出限制 不写治疗处方",
-      "不写药物剂量",
       "不写成医生诊断题",
       "不让虚拟患者一开始暴露所有关键信息",
       "不省略评分细则",
@@ -1159,7 +1156,8 @@
         "scheduled_minute": 6,
         "event_description": "再次呕吐，头痛加重至7/10，反应更慢。",
         "visible_to_student": true,
-        "student_prompt": "请关注患者病情变化"
+        "student_prompt": "请关注患者病情变化",
+        "patient_state_id": "T6_event_1"
       },
       {
         "event_id": "event_002",
@@ -1175,7 +1173,8 @@
         "scheduled_minute": 12,
         "event_description": "嗜睡，GCS降至10分，出现瞳孔不等大或呛咳误吸风险。",
         "visible_to_student": true,
-        "student_prompt": "请关注患者病情变化"
+        "student_prompt": "请关注患者病情变化",
+        "patient_state_id": "T12_event_2"
       }
     ],
     "reassessment_required_items": [

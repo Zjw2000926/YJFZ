@@ -1,0 +1,45 @@
+.vital-measurement-experience {
+  padding: 10px;
+  border: 1px solid #bfdbfe;
+  border-radius: 6px;
+  background: #f8fafc;
+}
+
+.vital-process-head { display: flex; align-items: center; gap: 8px; color: #1e3a8a; }
+.vital-process-head > div { min-width: 0; flex: 1; }
+.vital-process-head strong { display: block; font-size: 0.72rem; }
+.vital-process-head div div { margin-top: 2px; color: #64748b; font-size: 0.62rem; }
+.vital-instrument-icon { width: 30px; height: 30px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid #93c5fd; border-radius: 50%; background: #ffffff; }
+.vital-skip-button { width: 28px; height: 28px; flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; border: 1px solid #bfdbfe; border-radius: 6px; background: #fff; color: #1d4ed8; cursor: pointer; }
+.vital-skip-button:hover { background: #eff6ff; }
+.vital-device-simulation { position: relative; height: 38px; margin-top: 8px; overflow: hidden; border: 1px solid #dbeafe; border-radius: 5px; background: #0f172a; }
+.vital-device-sensor { position: absolute; left: 11px; top: 10px; width: 16px; height: 16px; border: 2px solid #60a5fa; border-radius: 50%; animation: vital-sensor-pulse 1s ease-in-out infinite; }
+.vital-device-signal { position: absolute; left: 36px; top: 17px; width: 54%; height: 1px; background: #38bdf8; transform-origin: left center; animation: vital-signal-scan 1.25s ease-out infinite; }
+.vital-device-signal::before, .vital-device-signal::after { content: ""; position: absolute; top: -4px; width: 8px; height: 8px; border: 1px solid #38bdf8; border-radius: 50%; }
+.vital-device-signal::before { left: 24%; }
+.vital-device-signal::after { left: 68%; }
+.vital-device-signal.delay { opacity: 0.45; animation-delay: 620ms; }
+.vital-device-readout { position: absolute; right: 9px; top: 10px; color: #bae6fd; font-size: 0.58rem; font-weight: 700; }
+.device-blood-pressure .vital-device-sensor, .device-blood-pressure-systolic .vital-device-sensor, .device-blood-pressure-diastolic .vital-device-sensor { border-radius: 4px; animation-name: vital-cuff-pressure; }
+.device-temperature .vital-device-signal, .device-temperature-c .vital-device-signal { background: #fbbf24; animation-name: vital-temperature-rise; }
+.vital-process-track { height: 5px; margin: 9px 0; overflow: hidden; border-radius: 3px; background: #dbeafe; }
+.vital-process-track span { display: block; height: 100%; border-radius: 3px; background: #2563eb; transition: width 380ms ease; }
+.vital-process-list { display: grid; gap: 4px; }
+.vital-process-list > div { min-height: 24px; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 3px 5px; border-bottom: 1px solid #e5e7eb; font-size: 0.68rem; }
+.vital-process-list > div:last-child { border-bottom: 0; }
+.vital-process-list span { display: inline-flex; align-items: center; gap: 5px; }
+.vital-process-list strong { font-size: 0.68rem; }
+.vital-process-list .is-pending { color: #94a3b8; }
+.vital-process-list .is-revealed { color: #0f766e; animation: vital-result-enter 240ms ease-out both; }
+.vital-pending-dot { width: 7px; height: 7px; border: 1px solid #60a5fa; border-radius: 50%; animation: vital-pending 850ms ease-in-out infinite; }
+
+@keyframes vital-result-enter { from { opacity: 0; transform: translateX(-5px); } to { opacity: 1; transform: translateX(0); } }
+@keyframes vital-pending { 0%, 100% { opacity: 0.3; transform: scale(0.8); } 50% { opacity: 1; transform: scale(1.1); } }
+@keyframes vital-sensor-pulse { 0%, 100% { transform: scale(0.88); opacity: 0.55; } 50% { transform: scale(1.08); opacity: 1; } }
+@keyframes vital-signal-scan { from { transform: scaleX(0); opacity: 0.35; } to { transform: scaleX(1); opacity: 1; } }
+@keyframes vital-cuff-pressure { 0%, 100% { transform: scale(0.82, 0.9); } 55% { transform: scale(1.08, 1.02); } }
+@keyframes vital-temperature-rise { from { transform: scaleX(0.15); } to { transform: scaleX(1); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .vital-process-list .is-revealed, .vital-pending-dot, .vital-device-sensor, .vital-device-signal { animation: none; }
+}

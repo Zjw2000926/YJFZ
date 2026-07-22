@@ -57,7 +57,7 @@
         "腹泻次数",
         "和持续时"
       ],
-      "answer": "“吐了好几次，拉肚子，人很虚，站起来头晕。”"
+      "answer": "从昨晚到现在吐了五六回，拉了七八趟，一直没停。"
     },
     {
       "id": "q_002",
@@ -67,7 +67,7 @@
         "黑便",
         "剧烈腹痛"
       ],
-      "answer": "“吐了好几次，拉肚子，人很虚，站起来头晕。”"
+      "answer": "拉的是稀水样的，没有血，颜色也不黑；肚子一阵一阵绞着疼，能忍住。"
     },
     {
       "id": "q_003",
@@ -77,7 +77,7 @@
         "寒战",
         "意识改变"
       ],
-      "answer": "根据病例资料回答。"
+      "answer": "没有明显高烧或寒战，人是虚，但现在神志还是清楚的。"
     },
     {
       "id": "q_004",
@@ -98,7 +98,7 @@
         "同餐者是",
         "否发病"
       ],
-      "answer": "“吐了好几次，拉肚子，人很虚，站起来头晕。”"
+      "answer": "昨晚吃了路边摊的烧烤海鲜，一起吃的朋友今天也在拉肚子。"
     },
     {
       "id": "q_006",
@@ -110,7 +110,7 @@
         "或老年",
         "孕产等特"
       ],
-      "answer": "“吐了好几次，拉肚子，人很虚，站起来头晕。”"
+      "answer": "平时身体好，没糖尿病没肾病，也不吃什么长期药。"
     },
     {
       "id": "chief_complaint",
@@ -436,7 +436,7 @@
           "ask_onset_time"
         ],
         "answer_facts": [
-          "刚才开始的，大概十来分钟。"
+          "从昨晚到现在吐了五六回，拉了七八趟，一直没停。"
         ],
         "is_required": true,
         "score_tags": [
@@ -451,7 +451,7 @@
           "ask_chief_complaint"
         ],
         "answer_facts": [
-          "这个我说不太清楚。"
+          "拉的是稀水样的，没有血，颜色也不黑；肚子一阵一阵绞着疼，能忍住。"
         ],
         "is_required": true,
         "score_tags": [
@@ -496,7 +496,7 @@
           "ask_chief_complaint"
         ],
         "answer_facts": [
-          "这个我说不太清楚。"
+          "昨晚吃了路边摊的烧烤海鲜，一起吃的朋友今天也在拉肚子。"
         ],
         "is_required": true,
         "score_tags": [
@@ -511,7 +511,7 @@
           "ask_chief_complaint"
         ],
         "answer_facts": [
-          "这个我说不太清楚。"
+          "平时身体好，没糖尿病没肾病，也不吃什么长期药。"
         ],
         "is_required": true,
         "score_tags": [
@@ -958,7 +958,6 @@
       "腹泻红旗",
       "感染性腹泻防护",
       "三阶段候诊复评和升级",
-      "• VP-T011—VP-T020 定稿后分诊等级汇总 病例编 号病例名称定稿初始 分诊等级标准区域 感染防控路径是否 动态 VP- T011既往偏头痛样头痛无神经 缺损Ⅳ级 绿区 标准防护 否 VP- T012严重呼吸困难伴发绀",
       "SpO₂显著降低Ⅰ级 红区呼吸道症状加强防 护",
       "不延误抢救否 VP- T013哮喘发作只能说短句 Ⅱ级黄区优先/靠近抢 救资源区标准防护 是 VP- T014慢阻肺患者气促加重伴低 氧Ⅱ级黄区优先/靠近抢 救资源区呼吸道症状加强防 护是 VP- T015咳嗽发热伴轻度气促 Ⅲ级 黄区观察队列 呼吸道隔离路径 是 VP- T016普通上呼吸道症状无气促 Ⅳ级 绿区 呼吸道隔离路径 是 VP- T017呕血黑便伴面色苍白",
       "脉 搏细速Ⅰ级 红区血液/呕吐物标准防 护否 VP- T018突发剧烈腹痛伴腹部紧 张",
@@ -1106,7 +1105,8 @@
         "scheduled_minute": 20,
         "event_description": "再次呕吐2次，站立头晕加重，HR 118次/分，BP 98/62 mmHg。 第一次",
         "visible_to_student": true,
-        "student_prompt": "请关注患者病情变化"
+        "student_prompt": "请关注患者病情变化",
+        "patient_state_id": "T20_event_1"
       },
       {
         "event_id": "event_002",
@@ -1125,7 +1125,8 @@
         "event_description": "嗜睡、皮肤湿冷，BP 88/54 mmHg，HR 128次/分。 第二次",
         "visible_to_student": true,
         "student_prompt": "请关注患者病情变化",
-        "severe_error_code": "NO_REASSESS_AFTER_WORSENING"
+        "severe_error_code": "NO_REASSESS_AFTER_WORSENING",
+        "patient_state_id": "T35_event_2"
       }
     ],
     "reassessment_required_items": [

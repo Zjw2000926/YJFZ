@@ -68,7 +68,7 @@
         "运动或接",
         "触诱因"
       ],
-      "answer": "普通成人"
+      "answer": "中午在大排档吃了不少虾蟹海鲜；没吃药，也没被虫咬。"
     },
     {
       "id": "q_003",
@@ -78,7 +78,7 @@
         "声音改变",
         "吞咽困难"
       ],
-      "answer": "“我身上起了一片疙瘩，很痒，而且越来越多。”"
+      "answer": "喉咙不紧，说话声音正常，咽东西不费劲。"
     },
     {
       "id": "q_004",
@@ -88,7 +88,7 @@
         "喘鸣",
         "呼吸困难"
       ],
-      "answer": "根据病例资料回答。"
+      "answer": "胸口不闷，喘气顺畅，就是身上痒得难受。"
     },
     {
       "id": "q_005",
@@ -102,7 +102,7 @@
     },
     {
       "id": "q_006",
-      "label": "既往过敏史和严重过 敏反应史",
+      "label": "既往过敏史和严重过敏反应史",
       "keywords": [
         "既往过敏",
         "史和严重",
@@ -443,7 +443,7 @@
           "ask_aggravating_relieving"
         ],
         "answer_facts": [
-          "普通成人"
+          "中午在大排档吃了不少虾蟹海鲜；没吃药，也没被虫咬。"
         ],
         "is_required": true,
         "score_tags": [
@@ -458,7 +458,7 @@
           "ask_chief_complaint"
         ],
         "answer_facts": [
-          "这个我说不太清楚。"
+          "喉咙不紧，说话声音正常，咽东西不费劲。"
         ],
         "is_required": true,
         "score_tags": [
@@ -473,7 +473,7 @@
           "ask_breathing"
         ],
         "answer_facts": [
-          "按压和活动时更痛，安静不动稍好。"
+          "胸口不闷，喘气顺畅，就是身上痒得难受。"
         ],
         "is_required": true,
         "score_tags": [
@@ -498,12 +498,12 @@
       {
         "slot_id": "slot_006",
         "layer": "L2",
-        "label": "既往过敏史和严重过 敏反应史",
+        "label": "既往过敏史和严重过敏反应史",
         "canonical_intents": [
           "ask_severity"
         ],
         "answer_facts": [
-          "疼痛评分约7.0分。"
+          "以前没对什么东西过敏过，头一回起这么多疙瘩。"
         ],
         "is_required": true,
         "score_tags": [
@@ -959,7 +959,7 @@
             "critical_fail": false
           },
           {
-            "criterion": "变化后重新分 诊",
+            "criterion": "变化后重新分诊",
             "score": 1,
             "critical_fail": false
           }
@@ -1004,9 +1004,6 @@
       "气道红旗",
       "动态复评",
       "Ⅱ级与Ⅰ级升级条件",
-      "十二",
-      "输出限制 不写治疗处方",
-      "不写药物剂量",
       "不写成医生诊断题",
       "不让虚拟患者一开始暴露所有关键信息",
       "不省略评分细则",
@@ -1103,7 +1100,7 @@
       "喉咙发 紧、声音改变、吞咽困难",
       "胸闷、喘鸣、呼吸困难",
       "头晕、晕厥、心慌",
-      "既往过敏史和严重过 敏反应史"
+      "既往过敏史和严重过敏反应史"
     ],
     "must_measure_items": [
       "血压",
@@ -1150,7 +1147,8 @@
         "scheduled_minute": 15,
         "event_description": "皮疹增多，患者诉嗓子“有点紧”，声音尚清，SpO₂ 98%，BP 118/72 mmHg。",
         "visible_to_student": true,
-        "student_prompt": "请关注患者病情变化"
+        "student_prompt": "请关注患者病情变化",
+        "patient_state_id": "T15_event_1"
       },
       {
         "event_id": "event_002",
@@ -1170,7 +1168,8 @@
         "event_description": "声音变轻，胸闷，RR 24次/分，HR 112次/分，BP 98/60 mmHg。",
         "visible_to_student": true,
         "student_prompt": "请关注患者病情变化",
-        "severe_error_code": "NO_REASSESS_AFTER_WORSENING"
+        "severe_error_code": "NO_REASSESS_AFTER_WORSENING",
+        "patient_state_id": "T25_event_2"
       }
     ],
     "reassessment_required_items": [

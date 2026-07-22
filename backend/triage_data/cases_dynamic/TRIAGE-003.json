@@ -53,7 +53,7 @@
         "疼痛是否",
         "突发达峰"
       ],
-      "answer": "“胸口到后背像撕开一样疼。”"
+      "answer": "是突然一下子疼起来的，一开始就疼到顶了，像被撕开一样。"
     },
     {
       "id": "q_002",
@@ -64,7 +64,7 @@
         "背部",
         "腰部迁移"
       ],
-      "answer": "“胸口到后背像撕开一样疼。”"
+      "answer": "从胸口一直窜到后背，现在感觉腰上也有点疼。"
     },
     {
       "id": "q_003",
@@ -84,7 +84,7 @@
         "动脉疾病",
         "外伤史"
       ],
-      "answer": "普通成人"
+      "answer": "血压高好多年了，血管方面的毛病没查过，最近没受过伤。"
     },
     {
       "id": "q_005",
@@ -94,7 +94,7 @@
         "活动或情",
         "绪激动"
       ],
-      "answer": "“胸口到后背像撕开一样疼。”"
+      "answer": "没搬重东西也没剧烈运动，疼之前就坐着休息。"
     },
     {
       "id": "q_006",
@@ -103,7 +103,7 @@
         "降压药服",
         "用情况"
       ],
-      "answer": "“胸口到后背像撕开一样疼。”"
+      "answer": "高血压好多年了，这阵子降压药没怎么按时吃。"
     },
     {
       "id": "chief_complaint",
@@ -416,7 +416,7 @@
           "ask_chief_complaint"
         ],
         "answer_facts": [
-          "这个我说不太清楚。"
+          "是突然一下子疼起来的，一开始就疼到顶了，像被撕开一样。"
         ],
         "is_required": true,
         "score_tags": [
@@ -431,7 +431,7 @@
           "ask_chief_complaint"
         ],
         "answer_facts": [
-          "这个我说不太清楚。"
+          "从胸口一直窜到后背，现在感觉腰上也有点疼。"
         ],
         "is_required": true,
         "score_tags": [
@@ -461,7 +461,7 @@
           "ask_trauma_detail"
         ],
         "answer_facts": [
-          "普通成人"
+          "血压高好多年了，血管方面的毛病没查过，最近没受过伤。"
         ],
         "is_required": true,
         "score_tags": [
@@ -476,7 +476,7 @@
           "ask_self_care"
         ],
         "answer_facts": [
-          "这个我说不太清楚。"
+          "没搬重东西也没剧烈运动，疼之前就坐着休息。"
         ],
         "is_required": true,
         "score_tags": [
@@ -491,7 +491,7 @@
           "ask_medication"
         ],
         "answer_facts": [
-          "这个我说不太清楚。"
+          "高血压好多年了，这阵子降压药没怎么按时吃。"
         ],
         "is_required": true,
         "score_tags": [
@@ -976,7 +976,8 @@
         "scheduled_minute": 5,
         "event_description": "疼痛向腰背部延伸，出汗增加，HR 118次/分。",
         "visible_to_student": true,
-        "student_prompt": "请关注患者病情变化"
+        "student_prompt": "请关注患者病情变化",
+        "patient_state_id": "T5_event_1"
       },
       {
         "event_id": "event_002",
@@ -990,7 +991,8 @@
         "scheduled_minute": 10,
         "event_description": "头晕，左侧肢体麻木加重，血压明显波动，末梢灌注变差。",
         "visible_to_student": true,
-        "student_prompt": "请关注患者病情变化"
+        "student_prompt": "请关注患者病情变化",
+        "patient_state_id": "T10_event_2"
       }
     ],
     "reassessment_required_items": [

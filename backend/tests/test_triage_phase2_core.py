@@ -1,6 +1,8 @@
 from fastapi.testclient import TestClient
 
+from services.case_types import get_timeline_events, is_dynamic_case
 from main import app
+from scripts.validate_triage_dialogue_data import validate as validate_triage_dialogue_data
 from services.case_validator import validate_case
 from services.triage_repository import get_case, list_cases
 
@@ -27,11 +29,54 @@ def _start(client: TestClient, headers: dict, case_id: str, mode: str = "practic
 
 def test_case_validator_accepts_current_case_library():
     invalid = []
+    warnings = []
     for item in list_cases(include_draft=True):
         result = validate_case(get_case(item["external_id"]))
         if result["errors"]:
             invalid.append((item["external_id"], result["errors"]))
+        if result["warnings"]:
+            warnings.append((item["external_id"], result["warnings"]))
     assert not invalid
+    assert not warnings
+
+
+def test_case_library_feedback_has_no_generation_prompt_pollution():
+    forbidden_terms = [
+        "输出限制",
+        "不写治疗处方",
+        "不要写治疗处方",
+        "不写药物剂量",
+        "不要写药物剂量",
+        "不要让虚拟患者",
+        "不要省略评分细则",
+        "本病例可以直接录入系统病例库",
+        "病例编号病例名称",
+        "定稿汇总",
+    ]
+    polluted = []
+    for item in list_cases(include_draft=True):
+        case = get_case(item["external_id"])
+        remediation = (case.get("feedback") or {}).get("recommended_remediation") or []
+        for entry in remediation:
+            if any(term in str(entry) for term in forbidden_terms):
+                polluted.append((item["external_id"], entry))
+    assert not polluted
+
+
+def test_case_library_dialogue_answers_have_no_placeholders():
+    assert validate_triage_dialogue_data() == []
+
+
+def test_dynamic_case_timeline_events_explicitly_reference_patient_states():
+    missing = []
+    for item in list_cases(include_draft=True):
+        case = get_case(item["external_id"])
+        if not is_dynamic_case(case):
+            continue
+        for event in get_timeline_events(case):
+            if not event.get("patient_state_id"):
+                missing.append((item["external_id"], event.get("event_id")))
+    assert not missing
 
 
 def test_dynamic_mvp_case_validator_is_strictly_valid():
@@ -53,7 +98,13 @@ def test_static_chest_case_scores_and_iv_is_serious_error():
         )
         correct = client.post(
             f"/api/triage/training/{correct_id}/submit",
-            json={"level": L2, "zone": RED, "disposition": ["notify_doctor"]},
+            json={
+                "level": L2,
+                "zone": RED,
+                "disposition": ["notify_doctor"],
+                "reason": "胸痛伴冷汗、气短和高危危险因素，需按高危胸痛优先分诊。",
+                "note": "已通知医生并记录红区优先处置及持续观察要求。",
+            },
             headers=headers,
         )
         assert correct.status_code == 200
@@ -110,4 +161,3 @@ def test_dynamic_correct_flow_reaches_completed_and_structured_report():
             assert key in report
         assert report["triage_upgraded"] is True
         assert report["doctor_notified"] is True
-

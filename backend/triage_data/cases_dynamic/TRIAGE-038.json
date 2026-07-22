@@ -55,7 +55,7 @@
         "孕周和产",
         "检情况"
       ],
-      "answer": "“我怀孕八个多月，头很痛，看东西发花。”"
+      "answer": "怀了八个多月，三十四周了，产检按时做，上回就说血压有点高。"
     },
     {
       "id": "q_002",
@@ -64,7 +64,7 @@
         "头痛起病",
         "和加重时"
       ],
-      "answer": "“我怀孕八个多月，头很痛，看东西发花。”"
+      "answer": "今天早上就开始痛，越来越厉害，这一两个钟头痛得顶不住。"
     },
     {
       "id": "q_003",
@@ -75,7 +75,7 @@
         "闪光",
         "视物模糊"
       ],
-      "answer": "“我怀孕八个多月，头很痛，看东西发花。”"
+      "answer": "眼前老是发花，一阵阵有闪光晃过，看东西都模糊了。"
     },
     {
       "id": "q_004",
@@ -84,7 +84,7 @@
         "上腹痛",
         "恶心呕吐"
       ],
-      "answer": "“我怀孕八个多月，头很痛，看东西发花。”"
+      "answer": "胃口上头这里顶得慌，闷闷地难受，还有点恶心，没吐。"
     },
     {
       "id": "q_005",
@@ -92,7 +92,7 @@
       "keywords": [
         "胎动情况"
       ],
-      "answer": "“我怀孕八个多月，头很痛，看东西发花。”"
+      "answer": "宝宝还在动，跟平时差不太多，就是我头痛得没心思数。"
     },
     {
       "id": "q_006",
@@ -113,7 +113,7 @@
         "血压或相",
         "关病史"
       ],
-      "answer": "孕妇"
+      "answer": "怀孕前血压就偏高，这一胎越到后面量着越高。"
     },
     {
       "id": "chief_complaint",
@@ -439,7 +439,7 @@
           "ask_chief_complaint"
         ],
         "answer_facts": [
-          "这个我说不太清楚。"
+          "怀了八个多月，三十四周了，产检按时做，上回就说血压有点高。"
         ],
         "is_required": true,
         "score_tags": [
@@ -454,7 +454,7 @@
           "ask_onset_time"
         ],
         "answer_facts": [
-          "刚才开始的，大概十来分钟。"
+          "今天早上就开始痛，越来越厉害，这一两个钟头痛得顶不住。"
         ],
         "is_required": true,
         "score_tags": [
@@ -469,7 +469,7 @@
           "ask_chief_complaint"
         ],
         "answer_facts": [
-          "这个我说不太清楚。"
+          "眼前老是发花，一阵阵有闪光晃过，看东西都模糊了。"
         ],
         "is_required": true,
         "score_tags": [
@@ -484,7 +484,7 @@
           "ask_accompanying"
         ],
         "answer_facts": [
-          "没有特别的其他不舒服。"
+          "胃口上头这里顶得慌，闷闷地难受，还有点恶心，没吐。"
         ],
         "is_required": true,
         "score_tags": [
@@ -499,7 +499,7 @@
           "ask_chief_complaint"
         ],
         "answer_facts": [
-          "这个我说不太清楚。"
+          "宝宝还在动，跟平时差不太多，就是我头痛得没心思数。"
         ],
         "is_required": true,
         "score_tags": [
@@ -514,7 +514,7 @@
           "ask_consciousness"
         ],
         "answer_facts": [
-          "意识清楚。"
+          "没抽过，人是清楚的，小便跟平常差不多。"
         ],
         "is_required": true,
         "score_tags": [
@@ -529,7 +529,7 @@
           "ask_past_history"
         ],
         "answer_facts": [
-          "孕妇"
+          "怀孕前血压就偏高，这一胎越到后面量着越高。"
         ],
         "is_required": true,
         "score_tags": [
@@ -1031,9 +1031,6 @@
       "头痛眼花红旗",
       "产科急症分诊",
       "动态升级",
-      "十二",
-      "输出限制 不写治疗处方",
-      "不写药物剂量",
       "不写成医生诊断题",
       "不让虚拟患者一开始暴露所有关键信息",
       "不省略评分细则",
@@ -1178,7 +1175,8 @@
         "scheduled_minute": 5,
         "event_description": "头痛加重至9/10，视物模糊更明显，BP 176/112 mmHg。",
         "visible_to_student": true,
-        "student_prompt": "请关注患者病情变化"
+        "student_prompt": "请关注患者病情变化",
+        "patient_state_id": "T5_event_1"
       },
       {
         "event_id": "event_002",
@@ -1194,7 +1192,8 @@
         "scheduled_minute": 8,
         "event_description": "短暂意识模糊或抽搐样发作，GCS降至11分。",
         "visible_to_student": true,
-        "student_prompt": "请关注患者病情变化"
+        "student_prompt": "请关注患者病情变化",
+        "patient_state_id": "T8_event_2"
       }
     ],
     "reassessment_required_items": [

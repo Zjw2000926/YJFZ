@@ -1,21 +1,21 @@
 import { useState } from "react";
-import axios from "axios";
-
-const api = axios.create({ baseURL: "/api", timeout: 30000 });
+import { getApiErrorMessage, login } from "../../api";
 
 export default function Login({ onLogin }) {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  const showDemoCredentials = import.meta.env.VITE_SHOW_DEMO_CREDENTIALS === "true";
+  const demoCredentialsText = import.meta.env.VITE_DEMO_CREDENTIALS_TEXT || "演示账号请联系培训管理员获取。";
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError("");
     try {
-      const { data } = await api.post("/auth/login", { username, password });
+      const { data } = await login(username, password);
       onLogin(data);
     } catch (err) {
-      setError(err?.response?.data?.detail || "登录失败");
+      setError(getApiErrorMessage(err, "登录失败"));
     }
   };
 
@@ -39,7 +39,9 @@ export default function Login({ onLogin }) {
           </button>
         </form>
         <div style={{ marginTop: 16, fontSize: "0.72rem", color: "#9ca3af", textAlign: "center" }}>
-          默认: admin/admin123 (教师) | student1/123456 (学生)
+          {showDemoCredentials
+            ? demoCredentialsText
+            : "请使用机构分配的账号登录。"}
         </div>
       </div>
     </div>

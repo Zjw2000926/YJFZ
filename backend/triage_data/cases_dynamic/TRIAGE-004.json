@@ -55,7 +55,7 @@
         "天和分娩",
         "方式"
       ],
-      "answer": "“突然胸闷，走几步就喘。”"
+      "answer": "生完第十天了，是剖宫产，伤口恢复还行。"
     },
     {
       "id": "q_002",
@@ -64,7 +64,7 @@
         "胸闷气促",
         "起病时间"
       ],
-      "answer": "“突然胸闷，走几步就喘。”"
+      "answer": "今天上午突然闷起来的，走几步就喘得不行。"
     },
     {
       "id": "q_003",
@@ -84,7 +84,7 @@
         "疼痛",
         "皮温改变"
       ],
-      "answer": "“突然胸闷，走几步就喘。”"
+      "answer": "左腿从昨天就又胀又疼，比右腿粗了一圈，摸着还有点热。"
     },
     {
       "id": "q_005",
@@ -93,7 +93,7 @@
         "产后卧床",
         "和活动量"
       ],
-      "answer": "“突然胸闷，走几步就喘。”"
+      "answer": "生完基本躺着喂奶，下地走动很少。"
     },
     {
       "id": "q_006",
@@ -103,7 +103,7 @@
         "妊娠并发",
         "症或手术"
       ],
-      "answer": "产妇"
+      "answer": "以前没得过血栓，怀孕后期查过血压有点高，这次是剖宫产。"
     },
     {
       "id": "chief_complaint",
@@ -399,7 +399,7 @@
     {
       "code": "CRITICAL_FAIL_005",
       "condition": "student_level_lower_than_minimum_safe_level",
-      "message": "安排绿区为一 票否决",
+      "message": "安排绿区为一票否决",
       "critical_fail": true,
       "score_cap": 59
     }
@@ -418,7 +418,7 @@
           "ask_chief_complaint"
         ],
         "answer_facts": [
-          "这个我说不太清楚。"
+          "生完第十天了，是剖宫产，伤口恢复还行。"
         ],
         "is_required": true,
         "score_tags": [
@@ -433,7 +433,7 @@
           "ask_onset_time"
         ],
         "answer_facts": [
-          "刚才开始的，大概十来分钟。"
+          "今天上午突然闷起来的，走几步就喘得不行。"
         ],
         "is_required": true,
         "score_tags": [
@@ -448,7 +448,7 @@
           "ask_consciousness"
         ],
         "answer_facts": [
-          "意识清楚。"
+          "胸口发闷带一点刺痛，没咳过血，人没晕过去。"
         ],
         "is_required": true,
         "score_tags": [
@@ -463,7 +463,7 @@
           "ask_chief_complaint"
         ],
         "answer_facts": [
-          "这个我说不太清楚。"
+          "左腿从昨天就又胀又疼，比右腿粗了一圈，摸着还有点热。"
         ],
         "is_required": true,
         "score_tags": [
@@ -478,7 +478,7 @@
           "ask_self_care"
         ],
         "answer_facts": [
-          "这个我说不太清楚。"
+          "生完基本躺着喂奶，下地走动很少。"
         ],
         "is_required": true,
         "score_tags": [
@@ -493,7 +493,7 @@
           "ask_past_history"
         ],
         "answer_facts": [
-          "产妇"
+          "以前没得过血栓，怀孕后期查过血压有点高，这次是剖宫产。"
         ],
         "is_required": true,
         "score_tags": [
@@ -873,7 +873,7 @@
     "未询问产后状态和下肢肿痛",
     "让患者自行步行候诊",
     "安排绿区",
-    "安排绿区为一 票否决"
+    "安排绿区为一票否决"
   ],
   "clinical_information": {
     "key_positive_information": [
@@ -981,7 +981,8 @@
         "scheduled_minute": 6,
         "event_description": "气促加重，只能说短句，SpO₂降至91%，HR 126次/分。",
         "visible_to_student": true,
-        "student_prompt": "请关注患者病情变化"
+        "student_prompt": "请关注患者病情变化",
+        "patient_state_id": "T6_event_1"
       },
       {
         "event_id": "event_002",
@@ -998,7 +999,8 @@
         "scheduled_minute": 12,
         "event_description": "胸痛和头晕，BP 96/60 mmHg。",
         "visible_to_student": true,
-        "student_prompt": "请关注患者病情变化"
+        "student_prompt": "请关注患者病情变化",
+        "patient_state_id": "T12_event_2"
       }
     ],
     "reassessment_required_items": [

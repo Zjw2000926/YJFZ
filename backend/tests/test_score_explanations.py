@@ -163,6 +163,80 @@ def _history_dimension(score: dict):
     return next(dim for dim in score["detail_scores"].values() if dim.get("dimension_id") == "history")
 
 
+def _score_dimension(score: dict, dimension_id: str):
+    return next(dim for dim in score["detail_scores"].values() if dim.get("dimension_id") == dimension_id)
+
+
+def test_rule_hits_do_not_award_full_risk_recognition_without_learner_reasoning():
+    case = get_case("TRIAGE-001")
+    base_record = {
+        "id": "risk-evidence-boundary",
+        "case_external_id": "TRIAGE-001",
+        "messages": [],
+        "disclosed_slots": [],
+        "intent_events": [],
+        "measured_vitals": ["blood_pressure", "heart_rate_bpm", "respiratory_rate_bpm", "spo2_percent", "pain_score", "consciousness"],
+        "triage_decisions": [{"decision_type": "initial", "level": "Ⅰ级", "area": RED, "simulation_minute": 0}],
+        "final_level_selected": "Ⅰ级",
+        "final_zone_selected": RED,
+        "final_disposition": ["通知医生"],
+        "student_actions": [],
+        "actions": [],
+    }
+
+    without_reason = score_case(dict(base_record), case)
+    risk = _score_dimension(without_reason, "risk")
+    rule_item = next(item for item in risk["criteria"] if item["id"] == "rule_hits")
+    assert rule_item["score"] < rule_item["max"]
+    assert rule_item["status"] != "complete"
+
+    with_reason_record = dict(base_record)
+    with_reason_record["triage_reason"] = "胸痛伴冷汗、气短和疼痛剧烈，属于需要优先处置的高危表现。"
+    with_reason = score_case(with_reason_record, case)
+    risk_with_reason = _score_dimension(with_reason, "risk")
+    rule_item_with_reason = next(item for item in risk_with_reason["criteria"] if item["id"] == "rule_hits")
+    assert rule_item_with_reason["score"] == rule_item_with_reason["max"]
+
+
+def test_ordinary_question_is_not_misreported_as_waiting_safety_explanation():
+    case = get_case("TRIAGE-001")
+    base_record = {
+        "id": "communication-evidence-boundary",
+        "case_external_id": "TRIAGE-001",
+        "messages": [
+            {"role": "student", "content": "你哪里不舒服？", "simulation_minute": 0},
+            {"role": "patient", "content": "我胸口很难受。", "simulation_minute": 0},
+        ],
+        "disclosed_slots": ["chief_complaint"],
+        "intent_events": [{"intent": "ask_chief_complaint", "simulation_minute": 0}],
+        "measured_vitals": [],
+        "triage_decisions": [{"decision_type": "initial", "level": "Ⅰ级", "area": RED, "simulation_minute": 0}],
+        "final_level_selected": "Ⅰ级",
+        "final_zone_selected": RED,
+        "final_disposition": [],
+        "student_actions": [],
+        "actions": [],
+    }
+
+    ordinary = score_case(dict(base_record), case)
+    communication = _score_dimension(ordinary, "communication")
+    explain = next(item for item in communication["criteria"] if item["id"] == "explain_waiting")
+    assert explain["score"] == 0
+    assert "仅有普通问诊" in explain["evidence"]
+
+    explained_record = dict(base_record)
+    explained_record["messages"] = [
+        *base_record["messages"],
+        {"role": "student", "content": "立即安排红区优先处置，并通知医生持续监护。", "simulation_minute": 0},
+    ]
+    explained_score = score_case(explained_record, case)
+    explained_criterion = next(
+        item for item in _score_dimension(explained_score, "communication")["criteria"]
+        if item["id"] == "explain_waiting"
+    )
+    assert explained_criterion["score"] == explained_criterion["max"]
+
+
 def test_history_score_requires_category_coverage_not_question_count_only():
     case = get_case("TRIAGE-001")
     record = {
@@ -235,3 +309,94 @@ def test_history_score_allows_high_score_when_required_categories_are_covered():
     history = _history_dimension(score)
     assert history["score"] >= history["max"] * 0.9
     assert not history.get("deduction_reasons")
+
+
+def test_dynamic_initial_scores_do_not_use_later_questions_or_final_disposition():
+    case = get_case("TRIAGE-002")
+    record = {
+        "id": "stage-boundary-dynamic",
+        "case_external_id": "TRIAGE-002",
+        "messages": [
+            {"role": "student", "content": "\u4f60\u54ea\u91cc\u4e0d\u8212\u670d\uff1f", "simulation_minute": 0, "timestamp": "2026-01-01T00:00:01Z"},
+            {"role": "student", "content": "\u6709\u4ec0\u4e48\u836f\u7269\u8fc7\u654f\uff0c\u5e73\u65f6\u5403\u4ec0\u4e48\u836f\uff1f", "simulation_minute": 15, "timestamp": "2026-01-01T00:15:01Z"},
+        ],
+        "intent_events": [
+            {"intent": "ask_chief_complaint", "simulation_minute": 0, "timestamp": "2026-01-01T00:00:01Z"},
+            {"intent": "ask_medication", "simulation_minute": 15, "timestamp": "2026-01-01T00:15:01Z"},
+            {"intent": "ask_allergy", "simulation_minute": 15, "timestamp": "2026-01-01T00:15:01Z"},
+        ],
+        "vital_measurement_log": [
+            {
+                "simulation_minute": 0,
+                "measured_at": "2026-01-01T00:00:02Z",
+                "measurement_ids": ["heart_rate", "blood_pressure", "respiratory_rate", "spo2", "pain_score", "consciousness"],
+            }
+        ],
+        "measured_vitals": ["heart_rate", "blood_pressure", "respiratory_rate", "spo2", "pain_score", "consciousness"],
+        "triage_decisions": [
+            {
+                "decision_type": "initial",
+                "simulation_minute": 0,
+                "timestamp": "2026-01-01T00:00:03Z",
+                "level": "\u2161\u7ea7",
+                "area": "\u9ec4\u533a",
+                "notify_doctor": False,
+            },
+            {
+                "decision_type": "reassessment",
+                "simulation_minute": 15,
+                "timestamp": "2026-01-01T00:15:03Z",
+                "level": "\u2160\u7ea7",
+                "area": "\u7ea2\u533a",
+                "notify_doctor": True,
+            },
+        ],
+        "student_actions": [
+            {"action_type": "notify_doctor", "simulation_minute": 15, "timestamp": "2026-01-01T00:15:02Z", "detail": {}},
+        ],
+        "final_level_selected": "\u2160\u7ea7",
+        "final_zone_selected": "\u7ea2\u533a",
+        "final_disposition": ["notify_doctor"],
+        "triage_reason": "\u590d\u8bc4\u540e\u75c5\u60c5\u6076\u5316\uff0c\u7acb\u5373\u901a\u77e5\u533b\u751f\u5e76\u8f6c\u5165\u7ea2\u533a\u3002",
+    }
+
+    score = score_case(record, case)
+    history = _score_dimension(score, "history")
+    disposition = _score_dimension(score, "disposition")
+    associated = next(item for item in history["criteria"] if item["id"] == "associated_history")
+    notify = next(item for item in disposition["criteria"] if item["id"] == "notify")
+
+    assert associated["score"] < associated["max"]
+    assert notify["score"] == 0
+    assert disposition["score"] < disposition["max"]
+
+
+def test_notification_event_without_stage_minute_does_not_backfill_initial_notify():
+    case = get_case("TRIAGE-002")
+    record = {
+        "id": "legacy-notify-boundary",
+        "case_external_id": "TRIAGE-002",
+        "messages": [],
+        "intent_events": [],
+        "vital_measurement_log": [],
+        "triage_decisions": [
+            {
+                "decision_type": "initial",
+                "simulation_minute": 0,
+                "level": "\u2161\u7ea7",
+                "area": "\u9ec4\u533a",
+                "notify_doctor": False,
+            }
+        ],
+        "notification_events": [{"timestamp": "2026-01-01T00:15:00Z"}],
+        "student_actions": [],
+        "final_level_selected": "\u2161\u7ea7",
+        "final_zone_selected": "\u9ec4\u533a",
+        "final_disposition": [],
+    }
+
+    score = score_case(record, case)
+    disposition = _score_dimension(score, "disposition")
+    notify = next(item for item in disposition["criteria"] if item["id"] == "notify")
+
+    assert notify["score"] == 0

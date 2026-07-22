@@ -55,7 +55,7 @@
         "气促加重",
         "时间和程"
       ],
-      "answer": "“这两天喘得厉害，今天走几步就不行。”"
+      "answer": "女儿说：这三天越来越喘，今天最厉害，走几步就大喘气。"
     },
     {
       "id": "q_002",
@@ -64,7 +64,7 @@
         "平时基础",
         "和活动耐"
       ],
-      "answer": "“这两天喘得厉害，今天走几步就不行。”"
+      "answer": "女儿说：他老慢阻肺了，平时血氧也就九十出头，慢慢走几百米就要歇。"
     },
     {
       "id": "q_003",
@@ -74,7 +74,7 @@
         "是否明显",
         "差于平时"
       ],
-      "answer": "“这两天喘得厉害，今天走几步就不行。”"
+      "answer": "女儿说：比平时差远了，平时慢慢走还行，今天几步就得停，人也没精神。"
     },
     {
       "id": "q_004",
@@ -84,7 +84,7 @@
         "咳痰颜色",
         "和痰量变"
       ],
-      "answer": "“这两天喘得厉害，今天走几步就不行。”"
+      "answer": "女儿说：这几天咳得多，痰从白的变成黄绿的，量也比平时多。"
     },
     {
       "id": "q_005",
@@ -94,7 +94,7 @@
         "胸痛",
         "咯血"
       ],
-      "answer": "根据病例资料回答。"
+      "answer": "女儿说：有点低烧；胸口没说疼，没咳过血。"
     },
     {
       "id": "q_006",
@@ -106,7 +106,7 @@
         "无创通气",
         "或插管史"
       ],
-      "answer": "老年人"
+      "answer": "女儿说：前年犯过一回重的住过院，戴过那种面罩呼吸机，没插过管。"
     },
     {
       "id": "q_007",
@@ -431,7 +431,7 @@
           "ask_onset_time"
         ],
         "answer_facts": [
-          "刚才开始的，大概十来分钟。"
+          "女儿说：这三天越来越喘，今天最厉害，走几步就大喘气。"
         ],
         "is_required": true,
         "score_tags": [
@@ -446,7 +446,7 @@
           "ask_self_care"
         ],
         "answer_facts": [
-          "平时身体还行，没什么大毛病。"
+          "女儿说：他老慢阻肺了，平时血氧也就九十出头，慢慢走几百米就要歇。"
         ],
         "is_required": true,
         "score_tags": [
@@ -461,7 +461,7 @@
           "ask_chief_complaint"
         ],
         "answer_facts": [
-          "这个我说不太清楚。"
+          "女儿说：比平时差远了，平时慢慢走还行，今天几步就得停，人也没精神。"
         ],
         "is_required": true,
         "score_tags": [
@@ -476,7 +476,7 @@
           "ask_chief_complaint"
         ],
         "answer_facts": [
-          "这个我说不太清楚。"
+          "女儿说：这几天咳得多，痰从白的变成黄绿的，量也比平时多。"
         ],
         "is_required": true,
         "score_tags": [
@@ -491,7 +491,7 @@
           "ask_children_fever"
         ],
         "answer_facts": [
-          "这个我说不太清楚。"
+          "女儿说：有点低烧；胸口没说疼，没咳过血。"
         ],
         "is_required": true,
         "score_tags": [
@@ -506,7 +506,7 @@
           "ask_aggravating_relieving"
         ],
         "answer_facts": [
-          "老年人"
+          "女儿说：前年犯过一回重的住过院，戴过那种面罩呼吸机，没插过管。"
         ],
         "is_required": true,
         "score_tags": [
@@ -521,7 +521,7 @@
           "ask_consciousness"
         ],
         "answer_facts": [
-          "意识清楚。"
+          "女儿说：今天人发蔫，叫他反应慢半拍，老想打瞌睡。"
         ],
         "is_required": true,
         "score_tags": [
@@ -1085,7 +1085,8 @@
         "scheduled_minute": 6,
         "event_description": "患者更疲惫，SpO₂降至85%，说话更少。",
         "visible_to_student": true,
-        "student_prompt": "请关注患者病情变化"
+        "student_prompt": "请关注患者病情变化",
+        "patient_state_id": "T6_event_1"
       },
       {
         "event_id": "event_002",
@@ -1101,7 +1102,8 @@
         "scheduled_minute": 10,
         "event_description": "嗜睡，GCS降至12分，呼吸表浅，口唇发绀加重。",
         "visible_to_student": true,
-        "student_prompt": "请关注患者病情变化"
+        "student_prompt": "请关注患者病情变化",
+        "patient_state_id": "T10_event_2"
       }
     ],
     "reassessment_required_items": [

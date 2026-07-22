@@ -4,6 +4,7 @@
 """
 
 from datetime import datetime, timezone
+import re
 
 VITAL_ALIASES = {
     "heart_rate": {"heart_rate", "heart_rate_bpm"},
@@ -15,6 +16,99 @@ VITAL_ALIASES = {
     "blood_glucose": {"blood_glucose", "blood_glucose_mmol_l"},
     "blood_pressure": {"blood_pressure", "systolic_bp_mmhg", "diastolic_bp_mmhg"},
 }
+
+SYMPTOM_REASSESSMENT_RE = re.compile(
+    r"(现在|目前|这会儿|后来|有没有|是否).{0,12}(加重|减轻|变化|头晕|冷汗|气短|疼|难受|意识)"
+    r"|(现在|目前|这会儿|此刻).{0,8}(感觉|情况|状态|人).{0,8}(怎么样|如何|还好|好点|难受)"
+    r"|(感觉|情况|状态).{0,8}(怎么样|如何|还好吗|好点了吗)"
+    r"|(加重|减轻|变化|头晕|冷汗|气短|疼痛|意识).{0,12}(吗|没有|怎么样|如何)"
+)
+
+
+def latest_reassessment_trigger_minute(record: dict) -> int | None:
+    """Return the latest triggered change that requires a fresh reassessment."""
+    minutes = []
+    for event in (record.get("timeline_state") or {}).get("timeline_events") or []:
+        event_type = str(event.get("event_type") or "").lower()
+        is_change = (
+            event_type in {"deterioration", "critical_change", "symptom_worsening", "time_elapsed_without_reassessment"}
+            or bool(event.get("requires_reassessment"))
+            or bool(event.get("severe_error_if_ignored"))
+            or bool(event.get("standard_level_after_event"))
+        )
+        if not event.get("triggered") or not is_change:
+            continue
+        try:
+            minutes.append(int(event.get("scheduled_minute") or 0))
+        except (TypeError, ValueError):
+            continue
+    return max(minutes) if minutes else None
+
+
+def has_symptom_reassessment_evidence(record: dict, after_minute: int | None = None) -> bool:
+    cutoff = latest_reassessment_trigger_minute(record) if after_minute is None else after_minute
+    cutoff = 0 if cutoff is None else int(cutoff)
+
+    for reassessment in (record.get("timeline_state") or {}).get("reassessments") or []:
+        if int(reassessment.get("minute") or 0) >= cutoff and reassessment.get("symptom_change_questioned"):
+            return True
+
+    for message in record.get("messages") or []:
+        if message.get("role") not in {"student", "user", "nurse"}:
+            continue
+        minute = message.get("simulation_minute")
+        if minute is None or int(minute or 0) < cutoff:
+            continue
+        if SYMPTOM_REASSESSMENT_RE.search(str(message.get("content") or "")):
+            return True
+
+    for action in record.get("student_actions") or []:
+        detail = action.get("detail") or {}
+        if int(action.get("simulation_minute") or 0) < cutoff:
+            continue
+        if detail.get("symptom_change_questioned"):
+            return True
+        if action.get("action_type") == "ask_question":
+            intents = set(detail.get("matched_intents") or [])
+            reply_mode = str(detail.get("reply_mode") or "")
+            if intents.intersection({
+                "ask_severity",
+                "ask_aggravating_relieving",
+                "ask_symptom_change",
+                "ask_accompanying",
+            }) or reply_mode.startswith("current_state_policy"):
+                return True
+            if SYMPTOM_REASSESSMENT_RE.search(str(detail.get("content") or "")):
+                return True
+    return False
+
+
+def has_reassessment_evidence(record: dict, after_minute: int | None = None) -> bool:
+    """Require an actual post-change assessment, not a final-submit side effect."""
+    cutoff = latest_reassessment_trigger_minute(record) if after_minute is None else after_minute
+    cutoff = 0 if cutoff is None else int(cutoff)
+
+    for reassessment in (record.get("timeline_state") or {}).get("reassessments") or []:
+        if int(reassessment.get("minute") or 0) >= cutoff:
+            return True
+
+    for log in record.get("vital_measurement_log") or []:
+        if int(log.get("simulation_minute") or 0) >= cutoff and (
+            log.get("measurement_ids") or log.get("canonical_items") or log.get("result")
+        ):
+            return True
+
+    if has_symptom_reassessment_evidence(record, cutoff):
+        return True
+
+    for action in record.get("student_actions") or []:
+        action_type = action.get("action_type")
+        detail = action.get("detail") or {}
+        if detail.get("source") == "final_submit":
+            continue
+        if int(action.get("simulation_minute") or 0) >= cutoff and action_type in {"reassess", "observe_patient"}:
+            return True
+    return False
 
 
 def _latest_measured_items(record: dict, minute: int) -> list[str]:

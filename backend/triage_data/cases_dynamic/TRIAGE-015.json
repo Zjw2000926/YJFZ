@@ -57,7 +57,7 @@
         "时间和最",
         "高体温"
       ],
-      "answer": "“发烧咳嗽两天了，今天有点喘。”"
+      "answer": "前天晚上开始烧的，最高三十八度五。"
     },
     {
       "id": "q_002",
@@ -67,7 +67,7 @@
         "咳痰颜色",
         "和量"
       ],
-      "answer": "“发烧咳嗽两天了，今天有点喘。”"
+      "answer": "咳嗽两天了，痰黄黏黄黏的，量不算多。"
     },
     {
       "id": "q_003",
@@ -79,7 +79,7 @@
         "也气促",
         "是否加重"
       ],
-      "answer": "根据病例资料回答。"
+      "answer": "走快了爬楼才觉得喘，坐着不动还好，今天比昨天明显。"
     },
     {
       "id": "q_004",
@@ -90,7 +90,7 @@
         "喘憋",
         "不能平卧"
       ],
-      "answer": "“发烧咳嗽两天了，今天有点喘。”"
+      "answer": "咳狠了胸口扯着疼一下，没咳血，躺平睡觉没问题。"
     },
     {
       "id": "q_005",
@@ -101,7 +101,7 @@
         "近期住院",
         "或特殊用"
       ],
-      "answer": "普通成人"
+      "answer": "平时身体可以，没什么慢性病，最近没住过院，也不吃激素那类药。"
     },
     {
       "id": "q_006",
@@ -113,7 +113,7 @@
         "病或高风",
         "险暴露"
       ],
-      "answer": "根据病例资料回答。"
+      "answer": "单位最近好几个人感冒咳嗽，我们一个办公室的。"
     },
     {
       "id": "chief_complaint",
@@ -321,7 +321,7 @@
         "流行病学接触",
         "基础病",
         "免疫状态",
-        "胸 痛咯血",
+        "胸痛咯血",
         "SpO₂动态变化"
       ],
       "unit": "",
@@ -421,7 +421,7 @@
           "ask_onset_time"
         ],
         "answer_facts": [
-          "刚才开始的，大概十来分钟。"
+          "前天晚上开始烧的，最高三十八度五。"
         ],
         "is_required": true,
         "score_tags": [
@@ -436,7 +436,7 @@
           "ask_chief_complaint"
         ],
         "answer_facts": [
-          "这个我说不太清楚。"
+          "咳嗽两天了，痰黄黏黄黏的，量不算多。"
         ],
         "is_required": true,
         "score_tags": [
@@ -451,7 +451,7 @@
           "ask_breathing"
         ],
         "answer_facts": [
-          "按压和活动时更痛，安静不动稍好。"
+          "走快了爬楼才觉得喘，坐着不动还好，今天比昨天明显。"
         ],
         "is_required": true,
         "score_tags": [
@@ -466,7 +466,7 @@
           "ask_breathing"
         ],
         "answer_facts": [
-          "这个我说不太清楚。"
+          "咳狠了胸口扯着疼一下，没咳血，躺平睡觉没问题。"
         ],
         "is_required": true,
         "score_tags": [
@@ -481,7 +481,7 @@
           "ask_past_history"
         ],
         "answer_facts": [
-          "普通成人"
+          "平时身体可以，没什么慢性病，最近没住过院，也不吃激素那类药。"
         ],
         "is_required": true,
         "score_tags": [
@@ -496,7 +496,7 @@
           "ask_breathing"
         ],
         "answer_facts": [
-          "按压和活动时更痛，安静不动稍好。"
+          "单位最近好几个人感冒咳嗽，我们一个办公室的。"
         ],
         "is_required": true,
         "score_tags": [
@@ -976,7 +976,7 @@
       "基础病",
       "接触史",
       "隔离措施",
-      "分 诊等级",
+      "分诊等级",
       "复评时间"
     ],
     "sbar_handoff": "S：42岁男性，发热咳嗽2天，今日轻度气促。 B：基础病和接触史待进一步确认。 A：Ⅲ级，T 38.5℃，HR 104次/分，RR 22次/分，SpO₂ 95%，清醒。 R：黄区观察队列，呼吸道隔离路径，15–30分钟复评氧合和呼吸，低氧或气促加重时升级。"
@@ -1034,7 +1034,8 @@
         "scheduled_minute": 20,
         "event_description": "气促加重，SpO₂降至92%，RR 26次/分，HR 116次/分。",
         "visible_to_student": true,
-        "student_prompt": "请关注患者病情变化"
+        "student_prompt": "请关注患者病情变化",
+        "patient_state_id": "T20_event_1"
       },
       {
         "event_id": "event_002",
@@ -1051,7 +1052,8 @@
         "event_description": "只能说短句，SpO₂ 89%，明显出汗，焦虑。",
         "visible_to_student": true,
         "student_prompt": "请关注患者病情变化",
-        "severe_error_code": "NO_REASSESS_AFTER_WORSENING"
+        "severe_error_code": "NO_REASSESS_AFTER_WORSENING",
+        "patient_state_id": "T35_event_2"
       }
     ],
     "reassessment_required_items": [
@@ -1133,7 +1135,7 @@
           "流行病学接触",
           "基础病",
           "免疫状态",
-          "胸 痛咯血",
+          "胸痛咯血",
           "SpO₂动态变化"
         ],
         "blood_pressure_systolic": 126,

@@ -33,12 +33,14 @@ DATABASE_URL=sqlite:///./yjfz.db
 
 # 数据目录
 TRIAGE_STATIC_DATA_DIR=./triage_data
-TRIAGE_RUNTIME_DATA_DIR=./triage_data
+TRIAGE_RUNTIME_DATA_DIR=./runtime_triage_data
+MIGRATE_LEGACY_RUNTIME_DATA=true
 
 # DeepSeek
 DEEPSEEK_API_KEY=
 DEEPSEEK_BASE_URL=https://api.deepseek.com
 DEEPSEEK_MODEL=deepseek-chat
+TRIAGE_REQUIRE_LLM_PATIENT_REPLY=true
 TRIAGE_USE_LLM=false
 
 # LLM 参数

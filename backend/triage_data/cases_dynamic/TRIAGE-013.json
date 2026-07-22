@@ -89,7 +89,7 @@
         "自行处理",
         "后是否缓"
       ],
-      "answer": "“喘……说不长……胸闷。”"
+      "answer": "喷了……自己的药……两回……没见好。"
     },
     {
       "id": "q_005",
@@ -100,7 +100,7 @@
         "咳脓痰",
         "咯血"
       ],
-      "answer": "根据病例资料回答。"
+      "answer": "胸口闷……不疼……没发烧……痰是白的。"
     },
     {
       "id": "q_006",
@@ -110,7 +110,7 @@
         "是否越来",
         "越说不出"
       ],
-      "answer": "“喘……说不长……胸闷。”"
+      "answer": "说不了长句……越说越……费劲。"
     },
     {
       "id": "chief_complaint",
@@ -439,7 +439,7 @@
           "ask_onset_time"
         ],
         "answer_facts": [
-          "疼痛评分约5.0分。"
+          "朋友说：她哮喘好几年了，以前犯过来急诊看过，没进过ICU，也没插过管。"
         ],
         "is_required": true,
         "score_tags": [
@@ -454,7 +454,7 @@
           "ask_aggravating_relieving"
         ],
         "answer_facts": [
-          "否认已知药物及食物过敏史。"
+          "朋友说：晚上收拾旧仓库，灰特别大，出来没多久她就开始喘。"
         ],
         "is_required": true,
         "score_tags": [
@@ -469,7 +469,7 @@
           "ask_aggravating_relieving"
         ],
         "answer_facts": [
-          "按压和活动时更痛，安静不动稍好。"
+          "喷了……自己的药……两回……没见好。"
         ],
         "is_required": true,
         "score_tags": [
@@ -484,7 +484,7 @@
           "ask_children_fever"
         ],
         "answer_facts": [
-          "这个我说不太清楚。"
+          "胸口闷……不疼……没发烧……痰是白的。"
         ],
         "is_required": true,
         "score_tags": [
@@ -499,7 +499,7 @@
           "ask_chief_complaint"
         ],
         "answer_facts": [
-          "这个我说不太清楚。"
+          "说不了长句……越说越……费劲。"
         ],
         "is_required": true,
         "score_tags": [
@@ -1008,10 +1008,10 @@
     "notify_doctor_immediately": true,
     "green_channel_required": false,
     "green_channel_name": null,
-    "reassessment_interval": "不普通候诊；流程等待5–10分钟内复评，若沉默胸、SpO₂下降或意识改变立即升 级",
+    "reassessment_interval": "不普通候诊；流程等待5–10分钟内复评，若沉默胸、SpO₂下降或意识改变立即升级",
     "isolation_or_ppe": "无感染症状时不需要隔离，按标准防护；如伴发热咳嗽需增加呼吸道防护",
     "violence_self_harm_risk": "否；存在低氧焦虑和跌倒风险",
-    "triage_basis": "该患者应分为Ⅱ级。其核心依据是急性喘息、只能说短句、RR 30次/分、SpO₂ 93%、HR 118次/分，且自行处 理后仍未缓解。患者目前清醒、血压稳定、无明显发绀或意识障碍，因此初始不判Ⅰ级。但患者已存在进行性 呼吸衰竭风险，不能分为Ⅲ级或Ⅳ级。"
+    "triage_basis": "该患者应分为Ⅱ级。其核心依据是急性喘息、只能说短句、RR 30次/分、SpO₂ 93%、HR 118次/分，且自行处理后仍未缓解。患者目前清醒、血压稳定、无明显发绀或意识障碍，因此初始不判Ⅰ级。但患者已存在进行性 呼吸衰竭风险，不能分为Ⅲ级或Ⅳ级。"
   },
   "standard_actions": {
     "immediate_actions": [
@@ -1093,7 +1093,8 @@
         "scheduled_minute": 6,
         "event_description": "说话更困难，只能点头或单词回答，SpO₂降至90%，呼吸费力增加。",
         "visible_to_student": true,
-        "student_prompt": "请关注患者病情变化"
+        "student_prompt": "请关注患者病情变化",
+        "patient_state_id": "T6_event_1"
       },
       {
         "event_id": "event_002",
@@ -1109,7 +1110,8 @@
         "scheduled_minute": 10,
         "event_description": "喘鸣明显减弱，患者疲惫、反应变慢，SpO₂ 88%。",
         "visible_to_student": true,
-        "student_prompt": "请关注患者病情变化"
+        "student_prompt": "请关注患者病情变化",
+        "patient_state_id": "T10_event_2"
       }
     ],
     "reassessment_required_items": [

@@ -55,7 +55,7 @@
         "时间和持",
         "续时间"
       ],
-      "answer": "“胸口像被压着，休息了还没完全好。”"
+      "answer": "上楼那会儿开始闷的，歇了好一阵还没完全缓过来。"
     },
     {
       "id": "q_002",
@@ -64,7 +64,7 @@
         "胸痛性质",
         "和部位"
       ],
-      "answer": "“胸口像被压着，休息了还没完全好。”"
+      "answer": "胸口正中偏左，像压着东西，闷闷的。"
     },
     {
       "id": "q_003",
@@ -74,7 +74,7 @@
         "和休息缓",
         "解情况"
       ],
-      "answer": "“胸口像被压着，休息了还没完全好。”"
+      "answer": "胸口这股闷劲一上楼一使劲就明显，坐下歇一会儿轻一点，但没全好。"
     },
     {
       "id": "q_004",
@@ -93,7 +93,7 @@
         "晕厥",
         "恶心"
       ],
-      "answer": "根据病例资料回答。"
+      "answer": "有点出汗，胸口闷得不舒服；没有晕过去，气短不是特别明显，恶心我说不太准。"
     },
     {
       "id": "q_006",
@@ -104,7 +104,7 @@
         "冠心病",
         "吸烟史"
       ],
-      "answer": "老年人"
+      "answer": "血压高、糖尿病都有十来年了；烟早年抽过，戒了几年；心脏以前没正经查过。"
     },
     {
       "id": "q_007",
@@ -113,7 +113,7 @@
         "近期是否",
         "类似发作"
       ],
-      "answer": "“胸口像被压着，休息了还没完全好。”"
+      "answer": "最近上楼快了胸口也闷过几回，歇一歇就好，今天这次最重。"
     },
     {
       "id": "chief_complaint",
@@ -418,7 +418,7 @@
           "ask_onset_time"
         ],
         "answer_facts": [
-          "刚才开始的，大概十来分钟。"
+          "上楼那会儿开始闷的，歇了好一阵还没完全缓过来。"
         ],
         "is_required": true,
         "score_tags": [
@@ -433,7 +433,7 @@
           "ask_pain_location"
         ],
         "answer_facts": [
-          "就在这一块疼。"
+          "胸口正中偏左，像压着东西，闷闷的。"
         ],
         "is_required": true,
         "score_tags": [
@@ -448,7 +448,7 @@
           "ask_aggravating_relieving"
         ],
         "answer_facts": [
-          "按压和活动时更痛，安静不动稍好。"
+          "胸口这股闷劲一上楼一使劲就明显，坐下歇一会儿轻一点，但没全好。"
         ],
         "is_required": true,
         "score_tags": [
@@ -493,7 +493,7 @@
           "ask_smoking_alcohol"
         ],
         "answer_facts": [
-          "老年人"
+          "血压高、糖尿病都有十来年了；烟早年抽过，戒了几年；心脏以前没正经查过。"
         ],
         "is_required": true,
         "score_tags": [
@@ -508,7 +508,7 @@
           "ask_onset_time"
         ],
         "answer_facts": [
-          "这个我说不太清楚。"
+          "最近上楼快了胸口也闷过几回，歇一歇就好，今天这次最重。"
         ],
         "is_required": true,
         "score_tags": [
@@ -854,7 +854,7 @@
     "correct_points": "能识别核心主诉、关键生命体征异常和对应分诊等级。",
     "risk_if_missed": "因生命体征暂稳误分Ⅲ级；因患者可自行步入而低估",
     "key_red_flag": "老年压榨性胸痛；活动诱发且未完全缓解；糖尿病和高血压",
-    "reason_for_triage_level": "该患者应分为Ⅱ级。生命体征未达到Ⅰ级，但老年、压榨性胸痛、活动诱发、休息未完全缓解、糖尿病和高血 压均提示高危胸痛。不能因血压和SpO₂尚可而归为Ⅲ级或Ⅳ级。该病例重点训练“高危但尚未濒死”的患者识 别。10.",
+    "reason_for_triage_level": "该患者应分为Ⅱ级。生命体征未达到Ⅰ级，但老年、压榨性胸痛、活动诱发、休息未完全缓解、糖尿病和高血压均提示高危胸痛。不能因血压和SpO₂尚可而归为Ⅲ级或Ⅳ级。该病例重点训练“高危但尚未濒死”的患者识别。",
     "correct_triage_logic": "先进行第一眼评估和生命体征判断，再聚焦追问高危症状，最后匹配分诊等级、区域和复评要求。",
     "recommended_remediation": [
       "第一眼评估",
@@ -912,7 +912,7 @@
     "reassessment_interval": "不普通候诊；如流程等待超过10分钟必须复评，胸痛加重立即复评",
     "isolation_or_ppe": "不需要隔离，按标准防护",
     "violence_self_harm_risk": "否",
-    "triage_basis": "该患者应分为Ⅱ级。生命体征未达到Ⅰ级，但老年、压榨性胸痛、活动诱发、休息未完全缓解、糖尿病和高血 压均提示高危胸痛。不能因血压和SpO₂尚可而归为Ⅲ级或Ⅳ级。该病例重点训练“高危但尚未濒死”的患者识 别。10."
+    "triage_basis": "该患者应分为Ⅱ级。生命体征未达到Ⅰ级，但老年、压榨性胸痛、活动诱发、休息未完全缓解、糖尿病和高血压均提示高危胸痛。不能因血压和SpO₂尚可而归为Ⅲ级或Ⅳ级。该病例重点训练“高危但尚未濒死”的患者识别。"
   },
   "standard_actions": {
     "immediate_actions": [
@@ -995,7 +995,8 @@
         "scheduled_minute": 8,
         "event_description": "胸痛加重至8/10，出汗增加，HR 112次/分。",
         "visible_to_student": true,
-        "student_prompt": "请关注患者病情变化"
+        "student_prompt": "请关注患者病情变化",
+        "patient_state_id": "T8_event_1"
       },
       {
         "event_id": "event_002",
@@ -1013,7 +1014,8 @@
         "scheduled_minute": 15,
         "event_description": "头晕，BP降至92/60 mmHg，面色苍白。",
         "visible_to_student": true,
-        "student_prompt": "请关注患者病情变化"
+        "student_prompt": "请关注患者病情变化",
+        "patient_state_id": "T15_event_2"
       }
     ],
     "reassessment_required_items": [

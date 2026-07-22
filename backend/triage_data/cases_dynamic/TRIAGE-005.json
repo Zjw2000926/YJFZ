@@ -86,7 +86,7 @@
         "恶心",
         "晕厥"
       ],
-      "answer": "根据病例资料回答。"
+      "answer": "发作的时候胸闷，还有一点出汗；现在缓解些了，没有明显喘不上气，也没有晕过去。"
     },
     {
       "id": "q_005",
@@ -867,7 +867,7 @@
     "correct_points": "能识别核心主诉、关键生命体征异常和对应分诊等级。",
     "risk_if_missed": "因胸痛缓解误分Ⅲ/Ⅳ级；因患者自行步入且外观良好而忽略危险因素",
     "key_red_flag": "近期胸痛；糖尿病；发作时出汗",
-    "reason_for_triage_level": "该患者应分为Ⅱ级。虽然当前生命体征稳定、胸痛缓解，故不属于Ⅰ级，但其近期胸痛、糖尿病、高脂血症、 吸烟史以及发作时出汗构成高危胸痛组合。不能因为症状暂时缓解而安排普通候诊，也不能归为Ⅲ级或Ⅳ级。14.",
+    "reason_for_triage_level": "该患者应分为Ⅱ级。虽然当前生命体征稳定、胸痛缓解，故不属于Ⅰ级，但其近期胸痛、糖尿病、高脂血症、吸烟史以及发作时出汗构成高危胸痛组合。不能因为症状暂时缓解而安排普通候诊，也不能归为Ⅲ级或Ⅳ级。",
     "correct_triage_logic": "先进行第一眼评估和生命体征判断，再聚焦追问高危症状，最后匹配分诊等级、区域和复评要求。",
     "recommended_remediation": [
       "第一眼评估",
@@ -1010,7 +1010,8 @@
         "scheduled_minute": 8,
         "event_description": "胸闷再发，疼痛5/10，轻度出汗，HR 102次/分。",
         "visible_to_student": true,
-        "student_prompt": "请关注患者病情变化"
+        "student_prompt": "请关注患者病情变化",
+        "patient_state_id": "T8_event_1"
       },
       {
         "event_id": "event_002",
@@ -1027,7 +1028,8 @@
         "scheduled_minute": 15,
         "event_description": "胸痛7/10，大汗，头晕，BP 94/60 mmHg。",
         "visible_to_student": true,
-        "student_prompt": "请关注患者病情变化"
+        "student_prompt": "请关注患者病情变化",
+        "patient_state_id": "T15_event_2"
       }
     ],
     "reassessment_required_items": [

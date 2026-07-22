@@ -55,7 +55,7 @@
         "发热时间",
         "和最高体"
       ],
-      "answer": "“发烧，还有尿痛，腰有点酸。”"
+      "answer": "昨天开始有点发热，今天烧得明显，最高量到三十八度七。"
     },
     {
       "id": "q_002",
@@ -66,7 +66,7 @@
         "尿急",
         "血尿"
       ],
-      "answer": "“发烧，还有尿痛，腰有点酸。”"
+      "answer": "解小便火辣辣地疼，老想去厕所，一次就尿一点；颜色发红倒没有。"
     },
     {
       "id": "q_003",
@@ -76,7 +76,7 @@
         "寒战",
         "恶心呕吐"
       ],
-      "answer": "“发烧，还有尿痛，腰有点酸。”"
+      "answer": "右边腰酸胀酸胀的，发冷打过寒颤，有点恶心没吐。"
     },
     {
       "id": "q_004",
@@ -84,7 +84,7 @@
       "keywords": [
         "尿量是否"
       ],
-      "answer": "“发烧，还有尿痛，腰有点酸。”"
+      "answer": "次数多但每回量少，一天下来总量跟平时差不太多。"
     },
     {
       "id": "q_005",
@@ -93,7 +93,7 @@
         "妊娠可能",
         "末次月经"
       ],
-      "answer": "“发烧，还有尿痛，腰有点酸。”"
+      "answer": "没怀孕，月经上个星期刚走，一直挺准的。"
     },
     {
       "id": "q_006",
@@ -105,7 +105,7 @@
         "泌尿系结",
         "石或既往"
       ],
-      "answer": "普通成人"
+      "answer": "以前犯过一回尿路感染，吃药好的；没糖尿病肾病，也没查出过结石。"
     },
     {
       "id": "chief_complaint",
@@ -421,7 +421,7 @@
           "ask_onset_time"
         ],
         "answer_facts": [
-          "刚才开始的，大概十来分钟。"
+          "昨天开始有点发热，今天烧得明显，最高量到三十八度七。"
         ],
         "is_required": true,
         "score_tags": [
@@ -436,7 +436,7 @@
           "ask_chief_complaint"
         ],
         "answer_facts": [
-          "这个我说不太清楚。"
+          "解小便火辣辣地疼，老想去厕所，一次就尿一点；颜色发红倒没有。"
         ],
         "is_required": true,
         "score_tags": [
@@ -451,7 +451,7 @@
           "ask_accompanying"
         ],
         "answer_facts": [
-          "没有特别的其他不舒服。"
+          "右边腰酸胀酸胀的，发冷打过寒颤，有点恶心没吐。"
         ],
         "is_required": true,
         "score_tags": [
@@ -466,7 +466,7 @@
           "ask_chief_complaint"
         ],
         "answer_facts": [
-          "这个我说不太清楚。"
+          "次数多但每回量少，一天下来总量跟平时差不太多。"
         ],
         "is_required": true,
         "score_tags": [
@@ -481,7 +481,7 @@
           "ask_menstrual_pregnancy"
         ],
         "answer_facts": [
-          "这个我说不太清楚。"
+          "没怀孕，月经上个星期刚走，一直挺准的。"
         ],
         "is_required": true,
         "score_tags": [
@@ -496,7 +496,7 @@
           "ask_chief_complaint"
         ],
         "answer_facts": [
-          "普通成人"
+          "以前犯过一回尿路感染，吃药好的；没糖尿病肾病，也没查出过结石。"
         ],
         "is_required": true,
         "score_tags": [
@@ -1002,9 +1002,6 @@
       "发热复评",
       "感染进展高危信号",
       "妊娠风险筛查",
-      "十二",
-      "输出限制 不写治疗处方",
-      "不写药物剂量",
       "不写成医生诊断题",
       "不让虚拟患者一开始暴露所有关键信息",
       "不省略评分细则",
@@ -1152,7 +1149,8 @@
         "scheduled_minute": 20,
         "event_description": "寒战明显，HR 122次/分，BP 104/64 mmHg，头晕。 第一次",
         "visible_to_student": true,
-        "student_prompt": "请关注患者病情变化"
+        "student_prompt": "请关注患者病情变化",
+        "patient_state_id": "T20_event_1"
       },
       {
         "event_id": "event_002",
@@ -1170,7 +1168,8 @@
         "event_description": "BP 90/56 mmHg，反应变慢，皮肤湿冷，尿量明显少。 第二次",
         "visible_to_student": true,
         "student_prompt": "请关注患者病情变化",
-        "severe_error_code": "NO_REASSESS_AFTER_WORSENING"
+        "severe_error_code": "NO_REASSESS_AFTER_WORSENING",
+        "patient_state_id": "T35_event_2"
       }
     ],
     "reassessment_required_items": [

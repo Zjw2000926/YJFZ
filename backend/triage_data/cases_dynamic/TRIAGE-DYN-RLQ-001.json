@@ -34,7 +34,7 @@
   },
   "initial_exposure": {
     "chief_complaint": "右下腹痛6小时，逐渐加重",
-    "opening_line": "医生，我肚子右边疼，已经疼了六个小时了，越来越疼。",
+    "opening_line": "护士，我肚子右边疼，已经疼了六个小时了，越来越疼。",
     "scene_description": "34岁女性自行步入急诊，右手捂右下腹，表情痛苦但能正常交流。",
     "family_information": "家属在旁陪同。"
   },
@@ -605,7 +605,7 @@
           "ask_past_history"
         ],
         "answer_facts": [
-          "没有高血压糖尿病，也没有明确相关手术史。"
+          "没有高血压糖尿病，以前做过一次阑尾手术，不过是很多年前的事了。"
         ],
         "is_required": true,
         "layer": "L2"

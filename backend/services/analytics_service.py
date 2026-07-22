@@ -8,8 +8,9 @@ from __future__ import annotations
 from collections import Counter, defaultdict
 from typing import Any
 
-from services.triage_repository import list_records, get_record
+from services.triage_repository import list_records, get_record, normalize_triage_level
 from services.triage_admin_repository import get_cohort, list_attempts, get_teacher_review
+from services.triage_rules.models import LEVEL_RANK
 
 
 def _score(record: dict[str, Any], attempt: dict[str, Any] | None = None) -> float | None:
@@ -39,6 +40,12 @@ def _record_errors(record: dict[str, Any]) -> list[str]:
         else:
             result.append(str(failure))
     return [x for x in result if x]
+
+
+def _level_rank(level: Any) -> int | None:
+    if not level:
+        return None
+    return LEVEL_RANK.get(normalize_triage_level(str(level)))
 
 
 def compute_class_analytics(class_id: str, assignment_id: str | None = None) -> dict[str, Any]:
@@ -86,7 +93,12 @@ def compute_class_analytics(class_id: str, assignment_id: str | None = None) -> 
                 reassess_done += 1
             retriage_needed += 1
             decisions = record.get("triage_decisions") or []
-            if any(d.get("decision_type") == "reassessment" and d.get("level") in ("Ⅰ级", "Ⅱ级") for d in decisions):
+            if any(
+                isinstance(d, dict)
+                and d.get("decision_type") == "reassessment"
+                and (_level_rank(d.get("level") or d.get("selected_triage_level")) or 99) <= 2
+                for d in decisions
+            ):
                 retriage_correct += 1
             notify_needed += 1
             if record.get("notification_events") or any(a.get("action_type") == "notify_doctor" for a in record.get("student_actions", [])):

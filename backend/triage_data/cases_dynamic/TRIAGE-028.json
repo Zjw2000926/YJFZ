@@ -68,7 +68,7 @@
         "最高体温",
         "寒战"
       ],
-      "answer": "“发烧，浑身没劲。”"
+      "answer": "丈夫说：今天下午开始烧的，量到38度3，有点发冷打颤。"
     },
     {
       "id": "q_003",
@@ -80,7 +80,7 @@
         "尿痛",
         "腹泻"
       ],
-      "answer": "“发烧，浑身没劲。”"
+      "answer": "丈夫说：嘴里长了两个溃疡，吃东西疼；不咳嗽，小便没说疼，没拉肚子，身上没疹子。"
     },
     {
       "id": "q_004",
@@ -90,7 +90,7 @@
         "中心静脉",
         "导管或伤"
       ],
-      "answer": "“发烧，浑身没劲。”"
+      "answer": "丈夫说：胸口这里埋了个输液的港，化疗都从这里打。"
     },
     {
       "id": "q_005",
@@ -100,7 +100,7 @@
         "尿少",
         "头晕"
       ],
-      "answer": "“发烧，浑身没劲。”"
+      "answer": "丈夫说：今天人明显没精神，吃得少，说头有点晕，小便好像也少了。"
     },
     {
       "id": "q_006",
@@ -109,7 +109,7 @@
         "期住院或",
         "感染接触"
       ],
-      "answer": "“发烧，浑身没劲。”"
+      "answer": "丈夫说：上星期化疗住了三天院；家里没人感冒。"
     },
     {
       "id": "chief_complaint",
@@ -425,7 +425,7 @@
           "ask_medication"
         ],
         "answer_facts": [
-          "其他：免疫抑制风险；学员端初始不直接显示“化疗后”"
+          "丈夫说：她在肿瘤医院治病，一个星期前刚做完这次化疗。"
         ],
         "is_required": true,
         "score_tags": [
@@ -440,7 +440,7 @@
           "ask_onset_time"
         ],
         "answer_facts": [
-          "刚才开始的，大概十来分钟。"
+          "丈夫说：今天下午开始烧的，量到38度3，有点发冷打颤。"
         ],
         "is_required": true,
         "score_tags": [
@@ -455,7 +455,7 @@
           "ask_chief_complaint"
         ],
         "answer_facts": [
-          "这个我说不太清楚。"
+          "丈夫说：嘴里长了两个溃疡，吃东西疼；不咳嗽，小便没说疼，没拉肚子，身上没疹子。"
         ],
         "is_required": true,
         "score_tags": [
@@ -470,7 +470,7 @@
           "ask_chief_complaint"
         ],
         "answer_facts": [
-          "这个我说不太清楚。"
+          "丈夫说：胸口这里埋了个输液的港，化疗都从这里打。"
         ],
         "is_required": true,
         "score_tags": [
@@ -485,7 +485,7 @@
           "ask_accompanying"
         ],
         "answer_facts": [
-          "意识清楚，没晕过去。"
+          "丈夫说：今天人明显没精神，吃得少，说头有点晕，小便好像也少了。"
         ],
         "is_required": true,
         "score_tags": [
@@ -500,7 +500,7 @@
           "ask_chief_complaint"
         ],
         "answer_facts": [
-          "这个我说不太清楚。"
+          "丈夫说：上星期化疗住了三天院；家里没人感冒。"
         ],
         "is_required": true,
         "score_tags": [
@@ -768,7 +768,7 @@
             "critical_fail": false
           },
           {
-            "criterion": "需优先处 理",
+            "criterion": "需优先处理",
             "score": 2,
             "critical_fail": false
           }
@@ -1009,9 +1009,6 @@
       "免疫抑制感染风险",
       "保护性分流",
       "动态低血压升级",
-      "十二",
-      "输出限制 不写治疗处方",
-      "不写药物剂量",
       "不写成医生诊断题",
       "不让虚拟患者一开始暴露所有关键信息",
       "不省略评分细则",
@@ -1158,7 +1155,8 @@
         "scheduled_minute": 6,
         "event_description": "寒战加重，HR 122次/分，BP 96/60 mmHg，面色更差。",
         "visible_to_student": true,
-        "student_prompt": "请关注患者病情变化"
+        "student_prompt": "请关注患者病情变化",
+        "patient_state_id": "T6_event_1"
       },
       {
         "event_id": "event_002",
@@ -1175,7 +1173,8 @@
         "scheduled_minute": 12,
         "event_description": "嗜睡，BP 84/50 mmHg，皮肤湿冷，尿少明显。",
         "visible_to_student": true,
-        "student_prompt": "请关注患者病情变化"
+        "student_prompt": "请关注患者病情变化",
+        "patient_state_id": "T12_event_2"
       }
     ],
     "reassessment_required_items": [

@@ -55,7 +55,7 @@
         "饮酒时间",
         "和大致量"
       ],
-      "answer": "患者含糊说“想睡……恶心……”"
+      "answer": "晚上喝的……白酒啤酒掺着……多少记不清了……"
     },
     {
       "id": "q_002",
@@ -74,7 +74,7 @@
         "呕吐次数",
         "和是否呛"
       ],
-      "answer": "患者含糊说“想睡……恶心……”"
+      "answer": "吐了四五回了……刚才有一口呛着了……"
     },
     {
       "id": "q_004",
@@ -94,7 +94,7 @@
         "胸闷或呼",
         "吸变慢"
       ],
-      "answer": "根据病例资料回答。"
+      "answer": "没抽过……胸口不闷……就是头沉……想睡……"
     },
     {
       "id": "q_006",
@@ -106,7 +106,7 @@
         "侵风险或",
         "同行人员"
       ],
-      "answer": "患者含糊说“想睡……恶心……”"
+      "answer": "没人灌我……自己喝多的……跟朋友吃饭……"
     },
     {
       "id": "chief_complaint",
@@ -434,7 +434,7 @@
           "ask_onset_time"
         ],
         "answer_facts": [
-          "刚才开始的，大概十来分钟。"
+          "晚上喝的……白酒啤酒掺着……多少记不清了……"
         ],
         "is_required": true,
         "score_tags": [
@@ -449,7 +449,7 @@
           "ask_medication"
         ],
         "answer_facts": [
-          "其他：酒精或混合物质暴露风险"
+          "光喝酒了……别的……想不起来……"
         ],
         "is_required": true,
         "score_tags": [
@@ -464,7 +464,7 @@
           "ask_chief_complaint"
         ],
         "answer_facts": [
-          "这个我说不太清楚。"
+          "吐了四五回了……刚才有一口呛着了……"
         ],
         "is_required": true,
         "score_tags": [
@@ -479,7 +479,7 @@
           "ask_consciousness"
         ],
         "answer_facts": [
-          "意识清楚。"
+          "好像摔了一跤……头碰没碰……记不得了……"
         ],
         "is_required": true,
         "score_tags": [
@@ -494,7 +494,7 @@
           "ask_breathing"
         ],
         "answer_facts": [
-          "按压和活动时更痛，安静不动稍好。"
+          "没抽过……胸口不闷……就是头沉……想睡……"
         ],
         "is_required": true,
         "score_tags": [
@@ -509,7 +509,7 @@
           "ask_chief_complaint"
         ],
         "answer_facts": [
-          "不抽烟，偶尔喝点酒。"
+          "没人灌我……自己喝多的……跟朋友吃饭……"
         ],
         "is_required": true,
         "score_tags": [
@@ -1014,16 +1014,7 @@
       "GCS",
       "误吸风险",
       "头外伤筛查",
-      "保护性安全评估",
-      "十二",
-      "输出限制 不要写治疗处方",
-      "不要写药物剂量",
-      "不要把病例写成医生诊断题",
-      "不要让虚拟患者一开始暴露所有关键信息",
-      "不要省略评分细则",
-      "不要使用真实患者隐私信息",
-      "不要让评分标准过于笼统",
-      "本病例可以直接录入系统病例库"
+      "保护性安全评估"
     ]
   },
   "review_status": {
@@ -1169,7 +1160,8 @@
         "scheduled_minute": 5,
         "event_description": "再次呕吐，呛咳，SpO₂降至91%，GCS 12分。",
         "visible_to_student": true,
-        "student_prompt": "请关注患者病情变化"
+        "student_prompt": "请关注患者病情变化",
+        "patient_state_id": "T5_event_1"
       },
       {
         "event_id": "event_002",
@@ -1186,7 +1178,8 @@
         "scheduled_minute": 10,
         "event_description": "叫醒困难，GCS 9分，RR 8次/分，SpO₂ 88%，口腔有呕吐物。",
         "visible_to_student": true,
-        "student_prompt": "请关注患者病情变化"
+        "student_prompt": "请关注患者病情变化",
+        "patient_state_id": "T10_event_2"
       }
     ],
     "reassessment_required_items": [

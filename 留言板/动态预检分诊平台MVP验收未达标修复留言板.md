@@ -94,7 +94,7 @@ pytest -q tests/test_triage_dynamic_mvp.py
 
 接口抽查：
 
-1. 用 `student1/123456` 登录。
+1. 使用学员演示账号登录。
 2. exam 模式启动 `TRIAGE-DYN-RLQ-001`。
 3. 推进到 T30。
 4. 检查 `/api/triage/training/{record_id}/timeline` 响应。
@@ -239,7 +239,7 @@ pytest -q tests/test_triage_dynamic_mvp.py
 
 建议测试：
 
-1. 使用 `student1/123456` 登录。
+1. 使用学员演示账号登录。
 2. 请求 `/api/triage/cases`。
 3. 断言列表中至少包含一个 `is_dynamic=true` 且可启动的病例。
 4. 点击该病例后，前端应进入动态训练页，而不是静态训练页。
@@ -255,7 +255,7 @@ from fastapi.testclient import TestClient
 from main import app
 
 with TestClient(app) as c:
-    token = c.post('/api/auth/login', json={'username':'student1','password':'123456'}).json()['access_token']
+    token = c.post('/api/auth/login', json={'username':'<student-demo-user>','password':'<student-demo-password>'}).json()['access_token']
     h = {'Authorization': 'Bearer ' + token}
     items = c.get('/api/triage/cases', headers=h).json()['items']
     dynamic_items = [x for x in items if x.get('is_dynamic')]
@@ -675,4 +675,3 @@ npm run build
 12. 训练报告含患者状态时间线和学员操作时间线。
 13. 后端、前端测试和构建全部通过。
 14. 页面能通过真实 UI 跑完整动态病例。
-

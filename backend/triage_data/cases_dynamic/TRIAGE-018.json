@@ -56,7 +56,7 @@
         "否突然达",
         "到最痛"
       ],
-      "answer": "“肚子突然疼得受不了，一动更疼。” •"
+      "answer": "一个钟头前突然疼起来的，一下子就疼到受不了。"
     },
     {
       "id": "q_002",
@@ -66,7 +66,7 @@
         "性质",
         "是否迁移"
       ],
-      "answer": "“肚子突然疼得受不了，一动更疼。” •"
+      "answer": "先是胃口这里，像刀绞一样，现在整个肚子都发硬发疼。"
     },
     {
       "id": "q_003",
@@ -77,7 +77,7 @@
         "呕血",
         "发热"
       ],
-      "answer": "根据病例资料回答。"
+      "answer": "恶心吐过一回，吐的是胃里的东西没有血；大便今天还没解，不发烧。"
     },
     {
       "id": "q_004",
@@ -86,7 +86,7 @@
         "停止排气",
         "排便或腹"
       ],
-      "answer": "“肚子突然疼得受不了，一动更疼。” •"
+      "answer": "疼起来以后没放过屁，肚子发胀发硬。"
     },
     {
       "id": "q_005",
@@ -97,7 +97,7 @@
         "胆石",
         "腹部手术"
       ],
-      "answer": "普通成人"
+      "answer": "老胃病好些年了，以前说过有溃疡；胆没查过，肚子没开过刀。"
     },
     {
       "id": "q_006",
@@ -107,7 +107,7 @@
         "饮酒",
         "抗凝药使"
       ],
-      "answer": "普通成人"
+      "answer": "没磕没碰；昨晚喝了不少酒；防血栓的药没吃过。"
     },
     {
       "id": "chief_complaint",
@@ -399,7 +399,7 @@
     {
       "code": "CRITICAL_FAIL_004",
       "condition": "student_level_lower_than_minimum_safe_level",
-      "message": "血压下降或意识改变后未升 级",
+      "message": "血压下降或意识改变后未升级",
       "critical_fail": true,
       "score_cap": 59
     },
@@ -425,7 +425,7 @@
           "ask_onset_time"
         ],
         "answer_facts": [
-          "刚才开始的，大概十来分钟。"
+          "一个钟头前突然疼起来的，一下子就疼到受不了。"
         ],
         "is_required": true,
         "score_tags": [
@@ -440,7 +440,7 @@
           "ask_pain_location"
         ],
         "answer_facts": [
-          "就在这一块疼。"
+          "先是胃口这里，像刀绞一样，现在整个肚子都发硬发疼。"
         ],
         "is_required": true,
         "score_tags": [
@@ -455,7 +455,7 @@
           "ask_children_fever"
         ],
         "answer_facts": [
-          "这个我说不太清楚。"
+          "恶心吐过一回，吐的是胃里的东西没有血；大便今天还没解，不发烧。"
         ],
         "is_required": true,
         "score_tags": [
@@ -470,7 +470,7 @@
           "ask_chief_complaint"
         ],
         "answer_facts": [
-          "这个我说不太清楚。"
+          "疼起来以后没放过屁，肚子发胀发硬。"
         ],
         "is_required": true,
         "score_tags": [
@@ -485,7 +485,7 @@
           "ask_past_history"
         ],
         "answer_facts": [
-          "普通成人"
+          "老胃病好些年了，以前说过有溃疡；胆没查过，肚子没开过刀。"
         ],
         "is_required": true,
         "score_tags": [
@@ -500,7 +500,7 @@
           "ask_medication"
         ],
         "answer_facts": [
-          "普通成人"
+          "没磕没碰；昨晚喝了不少酒；防血栓的药没吃过。"
         ],
         "is_required": true,
         "score_tags": [
@@ -973,7 +973,7 @@
     "未评估疼痛强度和腹部紧张/拒按",
     "安排绿区",
     "未通知医生",
-    "血压下降或意识改变后未升 级",
+    "血压下降或意识改变后未升级",
     "安排绿区为一票否决",
     "10."
   ],
@@ -1085,7 +1085,8 @@
         "scheduled_minute": 6,
         "event_description": "疼痛加重至10/10，出汗增多，HR 124次/分。",
         "visible_to_student": true,
-        "student_prompt": "请关注患者病情变化"
+        "student_prompt": "请关注患者病情变化",
+        "patient_state_id": "T6_event_1"
       },
       {
         "event_id": "event_002",
@@ -1102,7 +1103,8 @@
         "scheduled_minute": 12,
         "event_description": "头晕，BP降至92/58 mmHg，面色苍白，反应变慢。",
         "visible_to_student": true,
-        "student_prompt": "请关注患者病情变化"
+        "student_prompt": "请关注患者病情变化",
+        "patient_state_id": "T12_event_2"
       }
     ],
     "reassessment_required_items": [

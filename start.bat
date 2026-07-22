@@ -1,14 +1,72 @@
 @echo off
-cd /d "D:\大语言模型调用编程\编程\新版\YJFZ"
-echo === 预检分诊训练系统 (独立版) ===
+setlocal
+chcp 65001 >nul
+set "ROOT=%~dp0"
+
+pushd "%ROOT%" || (
+  echo Failed to enter project directory: %ROOT%
+  pause
+  exit /b 1
+)
+
+echo === YJFZ Triage Training System ===
 echo.
-echo 启动后端 (端口 8010)...
-start "TriageBackend" cmd /c "cd backend && python -m uvicorn main:app --host 127.0.0.1 --port 8010"
-timeout /t 3 /nobreak >/dev/null
-echo 启动前端 (端口 3010)...
-start "TriageFrontend" cmd /c "cd frontend && npx vite --host 127.0.0.1 --port 3010"
-timeout /t 5 /nobreak >/dev/null
+
+if not exist "backend\main.py" (
+  echo backend\main.py not found. Please run this script from the project root.
+  pause
+  exit /b 1
+)
+
+if not exist "frontend\package.json" (
+  echo frontend\package.json not found. Please run this script from the project root.
+  pause
+  exit /b 1
+)
+
+set "PY_CMD="
+where python >nul 2>nul && set "PY_CMD=python"
+if not defined PY_CMD where py >nul 2>nul && set "PY_CMD=py"
+
+set "NPX_CMD="
+where npx.cmd >nul 2>nul && set "NPX_CMD=npx.cmd"
+if not defined NPX_CMD where npx >nul 2>nul && set "NPX_CMD=npx"
+
+call :is_port_listening 8010
+if errorlevel 1 (
+  if not defined PY_CMD (
+    echo Python was not found. Please install Python or activate the correct environment.
+    pause
+    exit /b 1
+  )
+  echo Starting backend on port 8010...
+  start "TriageBackend" /D "%ROOT%backend" cmd /k "%PY_CMD% -m uvicorn main:app --host 127.0.0.1 --port 8010"
+  timeout /t 3 /nobreak >nul
+) else (
+  echo Backend port 8010 is already running. Skip.
+)
+
+call :is_port_listening 3010
+if errorlevel 1 (
+  if not defined NPX_CMD (
+    echo npx was not found. Please install Node.js and run npm install in frontend.
+    pause
+    exit /b 1
+  )
+  echo Starting frontend on port 3010...
+  start "TriageFrontend" /D "%ROOT%frontend" cmd /k "%NPX_CMD% vite --host 127.0.0.1 --port 3010"
+  timeout /t 5 /nobreak >nul
+) else (
+  echo Frontend port 3010 is already running. Skip.
+)
+
 echo.
-echo 访问 http://localhost:3010
-echo 默认账号: admin/admin123 (教师) | student1/123456 (学生)
+echo Open http://127.0.0.1:3010
+echo Demo account passwords should be provided by the training administrator.
+popd
 pause
+exit /b 0
+
+:is_port_listening
+netstat -ano | findstr /R /C:":%~1 .*LISTENING" >nul
+exit /b %errorlevel%

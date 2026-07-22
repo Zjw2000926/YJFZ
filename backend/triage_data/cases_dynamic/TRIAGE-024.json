@@ -87,7 +87,7 @@
         "或被动活",
         "动明显加"
       ],
-      "answer": "“手臂摔歪了，特别疼。”"
+      "answer": "一直疼，别人碰一下、动一下疼得更狠。"
     },
     {
       "id": "q_005",
@@ -96,7 +96,7 @@
         "开放伤口",
         "或出血"
       ],
-      "answer": "“手臂摔歪了，特别疼。”"
+      "answer": "皮没破，没流血，就是肿得厉害，看着变形了。"
     },
     {
       "id": "q_006",
@@ -116,7 +116,7 @@
         "手表等压",
         "迫物"
       ],
-      "answer": "“手臂摔歪了，特别疼。”"
+      "answer": "手上没戴戒指，手表刚才同事帮我摘下来了。"
     },
     {
       "id": "chief_complaint",
@@ -472,7 +472,7 @@
           "ask_breathing"
         ],
         "answer_facts": [
-          "患者右前臂摔伤后明显畸形，手托患肢，疼痛明显但意识清楚。"
+          "手指头能动，不麻，就是一动就扯着疼。"
         ],
         "is_required": true,
         "score_tags": [
@@ -487,7 +487,7 @@
           "ask_duration"
         ],
         "answer_facts": [
-          "按压和活动时更痛，安静不动稍好。"
+          "一直疼，别人碰一下、动一下疼得更狠。"
         ],
         "is_required": true,
         "score_tags": [
@@ -502,7 +502,7 @@
           "ask_bleeding"
         ],
         "answer_facts": [
-          "这个我说不太清楚。"
+          "皮没破，没流血，就是肿得厉害，看着变形了。"
         ],
         "is_required": true,
         "score_tags": [
@@ -532,7 +532,7 @@
           "ask_chief_complaint"
         ],
         "answer_facts": [
-          "这个我说不太清楚。"
+          "手上没戴戒指，手表刚才同事帮我摘下来了。"
         ],
         "is_required": true,
         "score_tags": [
@@ -1024,9 +1024,6 @@
       "肢体创伤神经血管评估",
       "疼痛复评",
       "动态升级条件",
-      "十二",
-      "输出限制 不写治疗处方",
-      "不写药物剂量",
       "不写成医生诊断题",
       "不让虚拟患者一开始暴露所有关键信息",
       "不省略评分细则",
@@ -1061,7 +1058,7 @@
     "发现手指苍白",
     "麻木",
     "发凉",
-    "脉搏弱或再充盈延长后未升 级",
+    "脉搏弱或再充盈延长后未升级",
     "动态神经血管异常后未升级为一票否决"
   ],
   "clinical_information": {
@@ -1084,7 +1081,7 @@
     "notify_doctor_immediately": false,
     "green_channel_required": false,
     "green_channel_name": null,
-    "reassessment_interval": "15–30分钟内复评；出现麻木、苍白、发凉、脉搏减弱、再充盈延长，立即复评升 级",
+    "reassessment_interval": "15–30分钟内复评；出现麻木、苍白、发凉、脉搏减弱、再充盈延长，立即复评升级",
     "isolation_or_ppe": "不需要隔离；如有破皮出血按标准防护",
     "violence_self_harm_risk": "否；存在疼痛、晕厥和跌倒风险",
     "triage_basis": "初始应分为Ⅲ级。患者有明显畸形和重度疼痛，需要急诊评估，但生命体征稳定，意识清楚，无大量出血，末 梢循环、感觉和运动初步尚可，因此初始不是Ⅰ级或Ⅱ级。由于明显畸形和疼痛8/10，也不能归为Ⅳ级。若出 现远端神经血管异常，应升级Ⅱ级。"
@@ -1170,7 +1167,8 @@
         "scheduled_minute": 15,
         "event_description": "疼痛加重至9/10，手指感觉麻木，肿胀增加。",
         "visible_to_student": true,
-        "student_prompt": "请关注患者病情变化"
+        "student_prompt": "请关注患者病情变化",
+        "patient_state_id": "T15_event_1"
       },
       {
         "event_id": "event_002",
@@ -1185,7 +1183,8 @@
         "event_description": "手指发凉、颜色变淡，毛细血管再充盈约4秒，桡动脉搏动较弱。",
         "visible_to_student": true,
         "student_prompt": "请关注患者病情变化",
-        "severe_error_code": "NO_REASSESS_AFTER_WORSENING"
+        "severe_error_code": "NO_REASSESS_AFTER_WORSENING",
+        "patient_state_id": "T25_event_2"
       }
     ],
     "reassessment_required_items": [

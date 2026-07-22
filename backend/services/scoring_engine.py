@@ -9,6 +9,9 @@ from services.triage_scoring_v3 import score_triage_v3
 from services.triage_scoring_v4 import score_triage_v4
 from services.score_explanation import enrich_score_result
 from services.triage_follow_up import score_follow_up_decisions
+from config import APP_VERSION
+from services.training_provenance import build_start_provenance, finalize_scoring_provenance
+from services.competency_service import build_attempt_competency_debrief
 
 
 def score_case(record: dict[str, Any], case_data: dict[str, Any]) -> dict[str, Any]:
@@ -16,11 +19,25 @@ def score_case(record: dict[str, Any], case_data: dict[str, Any]) -> dict[str, A
         result = score_dynamic_case(record, case_data)
     else:
         result = score_static_case(record, case_data)
-    return enrich_score_result(record, case_data, result)
+    result = enrich_score_result(record, case_data, result)
+    rule_result = result.get("rule_result") or {}
+    start_provenance = record.get("assessment_provenance") or build_start_provenance(case_data)
+    result.setdefault("scoring_version", "dynamic_v4" if is_dynamic_case(case_data) else "static_rule_rubric_v1")
+    result.setdefault("rubric_version", (start_provenance.get("rubric") or {}).get("version", "unversioned"))
+    result.setdefault("rule_set_version", rule_result.get("rule_set_version", "unversioned"))
+    result["app_version"] = APP_VERSION
+    result["assessment_provenance"] = finalize_scoring_provenance(start_provenance, result)
+    result["competency_debrief"] = build_attempt_competency_debrief(record, case_data, result)
+    if isinstance(result.get("timeline_report"), dict):
+        result["timeline_report"]["assessment_provenance"] = result["assessment_provenance"]
+        result["timeline_report"]["competency_debrief"] = result["competency_debrief"]
+    return result
 
 
 def score_static_case(record: dict[str, Any], case_data: dict[str, Any]) -> dict[str, Any]:
-    if case_data.get("scoring_rubric"):
+    rubric = case_data.get("scoring_rubric") or {}
+    rubric_engine = str(rubric.get("engine") or "").strip().lower()
+    if rubric and rubric_engine not in {"triage_v3", "v3"}:
         result = score_triage_real_rubric(record, case_data)
     elif case_data.get("dialogue_state_machine"):
         result = score_triage_v3(record, case_data)

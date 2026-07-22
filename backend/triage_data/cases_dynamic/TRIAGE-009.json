@@ -54,7 +54,7 @@
         "突然达到",
         "高峰"
       ],
-      "answer": "“头突然像炸开一样疼。”"
+      "answer": "是一瞬间炸开那种，一秒钟就疼到顶了。"
     },
     {
       "id": "q_002",
@@ -73,7 +73,7 @@
         "颈痛",
         "畏光"
       ],
-      "answer": "“头突然像炸开一样疼。”"
+      "answer": "吐了好几回，脖子后面发硬，灯一照眼睛就受不了。"
     },
     {
       "id": "q_004",
@@ -94,7 +94,7 @@
         "皮疹",
         "感染接触"
       ],
-      "answer": "根据病例资料回答。"
+      "answer": "不发烧，身上没疹子，家里也没人生病。"
     },
     {
       "id": "q_006",
@@ -411,7 +411,7 @@
     {
       "code": "CRITICAL_FAIL_005",
       "condition": "student_level_lower_than_minimum_safe_level",
-      "message": "绿区候诊为一 票否决",
+      "message": "绿区候诊为一票否决",
       "critical_fail": true,
       "score_cap": 59
     }
@@ -430,7 +430,7 @@
           "ask_head_injury"
         ],
         "answer_facts": [
-          "这个我说不太清楚。"
+          "是一瞬间炸开那种，一秒钟就疼到顶了。"
         ],
         "is_required": true,
         "score_tags": [
@@ -460,7 +460,7 @@
           "ask_chief_complaint"
         ],
         "answer_facts": [
-          "这个我说不太清楚。"
+          "吐了好几回，脖子后面发硬，灯一照眼睛就受不了。"
         ],
         "is_required": true,
         "score_tags": [
@@ -490,7 +490,7 @@
           "ask_children_fever"
         ],
         "answer_facts": [
-          "这个我说不太清楚。"
+          "不发烧，身上没疹子，家里也没人生病。"
         ],
         "is_required": true,
         "score_tags": [
@@ -505,7 +505,7 @@
           "ask_medication"
         ],
         "answer_facts": [
-          "血压168/96 mmHg。"
+          "头没磕碰过，不吃防血栓的药，没怀孕；血压以前有点高，没规律吃药。"
         ],
         "is_required": true,
         "score_tags": [
@@ -886,7 +886,7 @@
     "未评估意识",
     "瞳孔和神经功能",
     "未通知医生",
-    "绿区候诊为一 票否决"
+    "绿区候诊为一票否决"
   ],
   "clinical_information": {
     "key_positive_information": [
@@ -998,7 +998,8 @@
         "scheduled_minute": 5,
         "event_description": "再次呕吐，烦躁加重，BP 178/102 mmHg。",
         "visible_to_student": true,
-        "student_prompt": "请关注患者病情变化"
+        "student_prompt": "请关注患者病情变化",
+        "patient_state_id": "T5_event_1"
       },
       {
         "event_id": "event_002",
@@ -1014,7 +1015,8 @@
         "scheduled_minute": 10,
         "event_description": "GCS降至10分，出现瞳孔不等大或短暂抽搐，伴呛咳/气道风险。",
         "visible_to_student": true,
-        "student_prompt": "请关注患者病情变化"
+        "student_prompt": "请关注患者病情变化",
+        "patient_state_id": "T10_event_2"
       }
     ],
     "reassessment_required_items": [

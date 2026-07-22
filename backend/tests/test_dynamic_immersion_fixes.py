@@ -113,7 +113,12 @@ def test_timeline_advance_state_snapshot_changes_at_each_dynamic_patient_state()
         assert t8.status_code == 200, t8.text
         t8_update = t8.json()["state_update"]
         assert t8_update["minute"] == 8
-        assert t8_update["expression"] == "胸痛加重至8/10，出汗增加，HR 112次/分。"
+        assert t8_update["expression"]
+        assert "HR 112" not in str(t8_update)
+        assert "112次/分" not in str(t8_update)
+        for event in t8.json().get("visible_events", []):
+            assert "HR 112" not in str(event)
+            assert "112次/分" not in str(event)
 
         t15 = client.post(
             f"/api/triage/training/{record_id}/timeline/advance",
@@ -123,7 +128,12 @@ def test_timeline_advance_state_snapshot_changes_at_each_dynamic_patient_state()
         assert t15.status_code == 200, t15.text
         t15_update = t15.json()["state_update"]
         assert t15_update["minute"] == 15
-        assert t15_update["expression"] == "头晕，BP降至92/60 mmHg，面色苍白。"
+        assert t15_update["expression"]
+        assert "BP" not in str(t15_update)
+        assert "92/60" not in str(t15_update)
+        for event in t15.json().get("visible_events", []):
+            assert "BP" not in str(event)
+            assert "92/60" not in str(event)
         assert t15_update["expression"] != t8_update["expression"]
 
 
@@ -194,6 +204,31 @@ def test_dynamic_vital_interpretations_are_chinese():
         assert "Fever may" not in interpretations
         assert "Blood pressure" not in interpretations
         assert "风险" in interpretations or "复评" in interpretations
+
+
+def test_dynamic_vital_labels_units_and_early_warning_are_patient_facing():
+    with TestClient(app) as client:
+        headers = _headers(client)
+        record_id = _start_dynamic(client, headers, case_id="TRIAGE-002")
+        _initial_triage(client, headers, record_id)
+        client.post(
+            f"/api/triage/training/{record_id}/follow-up-decision/record",
+            json={"selected_option": "reassess_10"},
+            headers=headers,
+        )
+        response = client.post(
+            f"/api/triage/training/{record_id}/measure",
+            json={"measurement_ids": ["heart_rate", "respiratory_rate", "spo2", "pain_score"]},
+            headers=headers,
+        )
+        assert response.status_code == 200, response.text
+        by_id = {item["id"]: item for item in response.json()["measurements"]}
+        assert by_id["heart_rate"]["label"] == "心率"
+        assert by_id["heart_rate"]["unit"] == "次/分"
+        assert by_id["heart_rate"]["is_abnormal"] is True
+        assert "复评" in by_id["heart_rate"]["interpretation"] or "风险" in by_id["heart_rate"]["interpretation"]
+        assert by_id["spo2"]["label"] == "SpO₂"
+        assert by_id["spo2"]["unit"] == "%"
 
 
 def test_first_look_observation_uses_natural_defaults():
@@ -279,3 +314,62 @@ def test_required_llm_api_reply_also_uses_fact_guard(monkeypatch):
     assert "血压掉" not in result["content"]
     assert "手术史" in result["content"] or "高血压" in result["content"]
     assert any("unsupported_medical_fact" in item for item in result.get("llm_violations", []))
+
+
+def test_t15_first_look_observation_is_a_current_state_snapshot():
+    with TestClient(app) as client:
+        headers = _headers(client)
+        record_id = _start_dynamic(client, headers, case_id="TRIAGE-002")
+
+        initial = client.post(
+            f"/api/triage/training/{record_id}/observe",
+            json={"observation_ids": ["appearance", "skin_perfusion", "consciousness"]},
+            headers=headers,
+        )
+        assert initial.status_code == 200, initial.text
+        initial_by_id = {item["id"]: item for item in initial.json()["observations"]}
+
+        advanced = client.post(
+            f"/api/triage/training/{record_id}/timeline/advance",
+            json={"minutes": 15},
+            headers=headers,
+        )
+        assert advanced.status_code == 200, advanced.text
+
+        reassessment = client.post(
+            f"/api/triage/training/{record_id}/observe",
+            json={"observation_ids": ["appearance", "skin_perfusion", "consciousness"]},
+            headers=headers,
+        )
+        assert reassessment.status_code == 200, reassessment.text
+        current = reassessment.json()["observations"]
+        current_by_id = {item["id"]: item for item in current}
+
+        assert all(item["simulation_minute"] == 15 for item in current)
+        assert all(item["patient_state_id"] == "T15_event_2" for item in current)
+        assert current_by_id["appearance"]["value"] != initial_by_id["appearance"]["value"]
+        assert "头晕" in current_by_id["appearance"]["value"]
+        assert "苍白" in current_by_id["skin_perfusion"]["value"]
+        assert "烦躁" in current_by_id["consciousness"]["value"]
+
+
+def test_compound_history_message_route_does_not_turn_llm_omission_into_503(monkeypatch):
+    async def incomplete_llm_reply(*args, **kwargs):
+        return "护士，我有高血压。"
+
+    monkeypatch.setattr("services.triage_patient_dialogue.call_llm", incomplete_llm_reply)
+
+    with TestClient(app) as client:
+        headers = _headers(client)
+        record_id = _start_dynamic(client, headers, case_id="TRIAGE-002")
+        response = client.post(
+            f"/api/triage/training/{record_id}/message",
+            json={"content": "有心脏病或者高血压吗？"},
+            headers=headers,
+        )
+
+        assert response.status_code == 200, response.text
+        reply = response.json()["reply"]
+        assert "心脏" in reply
+        assert "高血压" in reply or "血压高" in reply
+        assert response.json()["llm_called"] is True

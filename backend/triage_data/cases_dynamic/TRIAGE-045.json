@@ -55,7 +55,7 @@
         "出血开始",
         "和持续时"
       ],
-      "answer": "“鼻子流血止不住，有点头晕。”"
+      "answer": "流了得有四十来分钟了，一直没止住。"
     },
     {
       "id": "q_002",
@@ -66,7 +66,7 @@
         "咽部流下",
         "或吞血"
       ],
-      "answer": "“鼻子流血止不住，有点头晕。”"
+      "answer": "纸巾湿透了好几团，还有点往嗓子里流，咽了几口血。"
     },
     {
       "id": "q_003",
@@ -85,7 +85,7 @@
         "否使用抗",
         "抗血小板"
       ],
-      "answer": "“鼻子流血止不住，有点头晕。”"
+      "answer": "心脏有房颤，一直吃着防血栓的药，吃了好几年了。"
     },
     {
       "id": "q_005",
@@ -106,7 +106,7 @@
         "血和止血",
         "困难史"
       ],
-      "answer": "老年人"
+      "answer": "以前偶尔也流过鼻血，一会儿就能止住，没像这回流这么久。"
     },
     {
       "id": "chief_complaint",
@@ -424,7 +424,7 @@
           "ask_onset_time"
         ],
         "answer_facts": [
-          "刚才开始的，大概十来分钟。"
+          "流了得有四十来分钟了，一直没止住。"
         ],
         "is_required": true,
         "score_tags": [
@@ -439,7 +439,7 @@
           "ask_bleeding"
         ],
         "answer_facts": [
-          "这个我说不太清楚。"
+          "纸巾湿透了好几团，还有点往嗓子里流，咽了几口血。"
         ],
         "is_required": true,
         "score_tags": [
@@ -454,7 +454,7 @@
           "ask_accompanying"
         ],
         "answer_facts": [
-          "意识清楚。"
+          "有点头晕，心里发慌，人倒没晕过去。"
         ],
         "is_required": true,
         "score_tags": [
@@ -469,7 +469,7 @@
           "ask_medication"
         ],
         "answer_facts": [
-          "这个我说不太清楚。"
+          "心脏有房颤，一直吃着防血栓的药，吃了好几年了。"
         ],
         "is_required": true,
         "score_tags": [
@@ -484,7 +484,7 @@
           "ask_trauma_detail"
         ],
         "answer_facts": [
-          "血压146/86 mmHg。"
+          "血压高好多年了；肝没毛病，血液病没有，最近也没磕碰过鼻子。"
         ],
         "is_required": true,
         "score_tags": [
@@ -499,7 +499,7 @@
           "ask_bleeding"
         ],
         "answer_facts": [
-          "老年人"
+          "以前偶尔也流过鼻血，一会儿就能止住，没像这回流这么久。"
         ],
         "is_required": true,
         "score_tags": [
@@ -995,16 +995,7 @@
       "鼻出血分诊",
       "抗凝药风险",
       "出血复评",
-      "血液体液防护",
-      "十二",
-      "输出限制 不要写治疗处方",
-      "不要写药物剂量",
-      "不要把病例写成医生诊断题",
-      "不要让虚拟患者一开始暴露所有关键信息",
-      "不要省略评分细则",
-      "不要使用真实患者隐私信息",
-      "不要让评分标准过于笼统",
-      "本病例可以直接录入系统病例库"
+      "血液体液防护"
     ]
   },
   "review_status": {
@@ -1142,7 +1133,8 @@
         "scheduled_minute": 15,
         "event_description": "出血仍不止，患者频繁吞咽血液，头晕加重，HR 116次/分。",
         "visible_to_student": true,
-        "student_prompt": "请关注患者病情变化"
+        "student_prompt": "请关注患者病情变化",
+        "patient_state_id": "T15_event_1"
       },
       {
         "event_id": "event_002",
@@ -1161,7 +1153,8 @@
         "event_description": "面色苍白，BP 98/60 mmHg，HR 126次/分，出冷汗，恶心欲吐。",
         "visible_to_student": true,
         "student_prompt": "请关注患者病情变化",
-        "severe_error_code": "NO_REASSESS_AFTER_WORSENING"
+        "severe_error_code": "NO_REASSESS_AFTER_WORSENING",
+        "patient_state_id": "T25_event_2"
       }
     ],
     "reassessment_required_items": [

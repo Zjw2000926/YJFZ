@@ -13,7 +13,15 @@ import re
 from typing import Any
 
 
-FEEDBACK_EVIDENCE_VERSION = "conversation_evidence_v1"
+FEEDBACK_EVIDENCE_VERSION = "conversation_evidence_v2_learner_actions"
+
+
+def normalize_feedback_text(value: Any) -> str:
+    """Remove common import/OCR artifacts from learner-facing feedback text."""
+    text = str(value or "").strip()
+    text = re.sub(r"(?<=[\u4e00-\u9fff])\s+(?=[\u4e00-\u9fff])", "", text)
+    text = re.sub(r"(?<=[\u4e00-\u9fff。！？；])\s*\d+\.\s*$", "", text)
+    return text.strip()
 
 
 SEMANTIC_GROUPS: dict[str, dict[str, tuple[str, ...]]] = {
@@ -47,7 +55,7 @@ SEMANTIC_GROUPS: dict[str, dict[str, tuple[str, ...]]] = {
     },
     "medication": {
         "triggers": ("用药", "吃药", "服药", "药物", "降压药", "降糖药"),
-        "evidence": ("用药", "吃药", "服药", "药", "降压药", "降糖药", "阿司匹林", "硝酸甘油", "最近稳定", "控制"),
+        "evidence": ("用药", "吃药", "服药", "药物", "药名", "降压药", "降糖药", "阿司匹林", "硝酸甘油"),
     },
     "allergy": {
         "triggers": ("过敏", "药物过敏"),
@@ -58,8 +66,11 @@ SEMANTIC_GROUPS: dict[str, dict[str, tuple[str, ...]]] = {
         "evidence": ("类似", "以前", "之前", "从前", "发作过", "这种情况", "同样", "有过", "没有过"),
     },
     "symptom_change": {
-        "triggers": ("变化", "加重", "缓解", "趋势", "诱因", "进展", "高危相关背景"),
-        "evidence": ("变化", "加重", "缓解", "越来越", "突然", "诱因", "原因", "最近", "稳定", "控制", "按时", "之前", "现在才来"),
+        "triggers": ("变化", "加重", "缓解", "趋势", "诱因", "进展", "高危相关背景", "什么情况下"),
+        "evidence": (
+            "变化", "加重", "缓解", "越来越", "突然", "诱因", "原因", "什么情况下",
+            "哪种情况下", "当时在做什么", "活动后", "休息后", "之前", "现在才来",
+        ),
     },
     "low_bp_shock": {
         "triggers": ("低血压", "血压下降", "休克", "灌注差", "皮肤湿冷", "血压低"),
@@ -68,6 +79,18 @@ SEMANTIC_GROUPS: dict[str, dict[str, tuple[str, ...]]] = {
     "spo2_hypoxia": {
         "triggers": ("spo2", "SpO₂", "血氧", "氧饱和", "低氧"),
         "evidence": ("spo2", "sp02", "血氧", "氧饱和", "低氧", "92%", "下降"),
+    },
+    "maternal_risk": {
+        "triggers": ("育龄", "妊娠", "怀孕", "孕产妇", "月经", "阴道流血"),
+        "evidence": ("育龄", "妊娠", "怀孕", "孕产妇", "月经", "末次月经", "阴道流血", "验孕"),
+    },
+    "deterioration": {
+        "triggers": ("恶化", "加重", "血压下降趋势", "心率增快", "疼痛加重"),
+        "evidence": ("恶化", "加重", "更疼", "越来越", "血压下降", "心率增快", "头晕", "冷汗", "面色苍白"),
+    },
+    "acute_abdomen": {
+        "triggers": ("急腹症", "腹膜刺激", "反跳痛", "腹肌紧张", "板状腹", "压痛"),
+        "evidence": ("急腹症", "腹膜刺激", "反跳痛", "腹肌紧张", "板状腹", "压痛", "腹部紧张", "拒按"),
     },
 }
 
@@ -155,10 +178,13 @@ def _append_text(parts: list[str], value: Any) -> None:
     parts.append(str(value))
 
 
-def collect_record_text(record: dict[str, Any]) -> str:
+def collect_record_text(record: dict[str, Any], include_patient: bool = False) -> str:
     parts: list[str] = []
+    included_roles = {"student", "user", "nurse"}
+    if include_patient:
+        included_roles.update({"patient", "assistant", "virtual_patient"})
     for message in record.get("messages") or []:
-        if message.get("role") in {"student", "user", "nurse"}:
+        if message.get("role") in included_roles:
             _append_text(parts, message.get("content"))
     for action in record.get("student_actions") or []:
         _append_text(parts, action.get("detail"))
@@ -176,9 +202,34 @@ def collect_record_text(record: dict[str, Any]) -> str:
     return "\n".join(parts)
 
 
+def collect_learner_question_text(record: dict[str, Any], include_patient: bool = False) -> str:
+    """Collect only dialogue evidence, excluding generated observation results."""
+    parts: list[str] = []
+    roles = {"student", "user", "nurse"}
+    if include_patient:
+        roles.update({"patient", "assistant", "virtual_patient"})
+    for message in record.get("messages") or []:
+        if message.get("role") in roles:
+            _append_text(parts, message.get("content"))
+    for action in record.get("student_actions") or []:
+        if action.get("action_type") != "ask_question":
+            continue
+        detail = action.get("detail") if isinstance(action.get("detail"), dict) else {}
+        _append_text(parts, detail.get("content") or detail.get("question"))
+    return "\n".join(parts)
+
+
 def _slot_text(slot: dict[str, Any]) -> str:
     parts: list[str] = []
     for key in ("slot_id", "id", "label", "keywords", "canonical_intents", "answer_facts", "answer"):
+        _append_text(parts, slot.get(key))
+    return " ".join(parts)
+
+
+def _slot_semantic_text(slot: dict[str, Any]) -> str:
+    """Describe what is being asked without leaking phrases from its answer."""
+    parts: list[str] = []
+    for key in ("slot_id", "id", "label", "keywords"):
         _append_text(parts, slot.get(key))
     return " ".join(parts)
 
@@ -208,15 +259,20 @@ def _intent_events(record: dict[str, Any]) -> set[str]:
     return {str(item.get("intent")) for item in record.get("intent_events") or [] if item.get("intent")}
 
 
-def is_slot_covered(slot: dict[str, Any], record: dict[str, Any], disclosed_slots: set[str] | None = None) -> bool:
+def is_slot_covered(
+    slot: dict[str, Any],
+    record: dict[str, Any],
+    disclosed_slots: set[str] | None = None,
+    include_patient: bool = False,
+) -> bool:
     slot_id = str(slot.get("slot_id") or slot.get("id") or "")
     if disclosed_slots and slot_id in disclosed_slots:
         return True
 
     canonical_intents = [str(i) for i in slot.get("canonical_intents") or []]
-    haystack = collect_record_text(record)
+    haystack = collect_learner_question_text(record, include_patient=include_patient)
     slot_text = _slot_text(slot)
-    slot_groups = _groups_for_text(slot_text, [])
+    slot_groups = _groups_for_text(_slot_semantic_text(slot), [])
     intent_groups = {INTENT_GROUPS.get(intent) for intent in canonical_intents if INTENT_GROUPS.get(intent)}
     if canonical_intents and _intent_events(record).intersection(canonical_intents):
         # A raw intent match is only enough when it fits the slot's semantic
@@ -226,6 +282,12 @@ def is_slot_covered(slot: dict[str, Any], record: dict[str, Any], disclosed_slot
             return True
 
     for group in (slot_groups | intent_groups):
+        # These groups contain several independent questions. A generic
+        # cardiovascular-history question must not automatically prove that
+        # smoking, every comorbidity, dyspnoea, syncope, nausea, and sweating
+        # were all asked. Exact disclosed slots or intent matches still count.
+        if group in {"history_risk", "accompanying"}:
+            continue
         if _contains_any(haystack, SEMANTIC_GROUPS[group]["evidence"]):
             return True
 
@@ -237,10 +299,19 @@ def is_slot_covered(slot: dict[str, Any], record: dict[str, Any], disclosed_slot
 
 def canonical_measurement(value: Any) -> str:
     compact = compact_text(value)
-    for canonical, aliases in VITAL_ALIASES.items():
-        if compact in {compact_text(alias) for alias in aliases}:
+    alias_map = {
+        canonical: {compact_text(alias) for alias in aliases if compact_text(alias)}
+        for canonical, aliases in VITAL_ALIASES.items()
+    }
+    # Exact aliases must win first. Previously the one-letter temperature
+    # alias "t" matched inside heart_rate/respiratory_rate and silently
+    # converted both measurements to temperature.
+    for canonical, aliases in alias_map.items():
+        if compact in aliases:
             return canonical
-        if any(compact_text(alias) and compact_text(alias) in compact for alias in aliases):
+    for canonical, aliases in VITAL_ALIASES.items():
+        meaningful_aliases = [compact_text(alias) for alias in aliases if len(compact_text(alias)) >= 3]
+        if any(alias in compact for alias in meaningful_aliases):
             return canonical
     return compact
 
@@ -281,20 +352,33 @@ def _collect_measurement_value(items: set[str], value: Any) -> None:
         items.add(canonical_measurement(value))
 
 
-def filter_missed_slots(case_data: dict[str, Any], record: dict[str, Any], disclosed: list[str] | None = None) -> list[str]:
+def filter_missed_slots(
+    case_data: dict[str, Any],
+    record: dict[str, Any],
+    disclosed: list[str] | None = None,
+    include_patient: bool = False,
+) -> list[str]:
     disclosed_set = {str(item) for item in (disclosed or record.get("disclosed_slots") or [])}
     slots = case_data.get("dialogue_state_machine", {}).get("slots", []) or []
     missed = []
     for slot in slots:
         if slot.get("is_required", True) is False:
             continue
-        if not is_slot_covered(slot, record, disclosed_set):
+        if not is_slot_covered(slot, record, disclosed_set, include_patient=include_patient):
             missed.append(slot.get("label") or slot.get("slot_id") or str(slot))
     return _unique(missed)
 
 
-def detect_record_groups(record: dict[str, Any]) -> set[str]:
-    haystack = collect_record_text(record)
+def detect_record_groups(
+    record: dict[str, Any],
+    include_patient: bool = False,
+    question_only: bool = False,
+) -> set[str]:
+    haystack = (
+        collect_learner_question_text(record, include_patient=include_patient)
+        if question_only
+        else collect_record_text(record, include_patient=include_patient)
+    )
     groups = {
         group_name
         for group_name, spec in SEMANTIC_GROUPS.items()
@@ -307,13 +391,21 @@ def detect_record_groups(record: dict[str, Any]) -> set[str]:
     return groups
 
 
-def covered_slot_groups(case_data: dict[str, Any], record: dict[str, Any], disclosed: list[str] | None = None) -> dict[str, list[str]]:
+def covered_slot_groups(
+    case_data: dict[str, Any],
+    record: dict[str, Any],
+    disclosed: list[str] | None = None,
+    include_patient: bool = False,
+) -> dict[str, list[str]]:
     disclosed_set = {str(item) for item in (disclosed or record.get("disclosed_slots") or [])}
     grouped: dict[str, list[str]] = {}
     for slot in case_data.get("dialogue_state_machine", {}).get("slots", []) or []:
-        if slot.get("is_required", True) is False or not is_slot_covered(slot, record, disclosed_set):
+        if slot.get("is_required", True) is False or not is_slot_covered(slot, record, disclosed_set, include_patient=include_patient):
             continue
-        slot_groups = _groups_for_text(_slot_text(slot), [str(i) for i in slot.get("canonical_intents") or []])
+        slot_groups = _groups_for_text(
+            _slot_semantic_text(slot),
+            [str(i) for i in slot.get("canonical_intents") or []],
+        )
         for group in slot_groups:
             grouped.setdefault(group, []).append(str(slot.get("label") or slot.get("slot_id") or group))
     return {group: _unique(labels) for group, labels in grouped.items()}
@@ -339,8 +431,13 @@ def _split_red_flag(flag: Any) -> list[str]:
     return [str(flag)] if flag else []
 
 
-def _red_flag_piece_covered(piece: str, record: dict[str, Any], measured_items: set[str]) -> bool:
-    haystack = collect_record_text(record)
+def _red_flag_piece_covered(
+    piece: str,
+    record: dict[str, Any],
+    measured_items: set[str],
+    include_patient: bool = False,
+) -> bool:
+    haystack = collect_record_text(record, include_patient=include_patient)
     piece_text = normalize_text(piece)
     if _contains_any(haystack, _terms_from_text(piece_text)):
         return True
@@ -356,12 +453,20 @@ def _red_flag_piece_covered(piece: str, record: dict[str, Any], measured_items: 
     return False
 
 
-def filter_missed_red_flags(red_flags: list[Any], record: dict[str, Any], measured: list[Any] | None = None) -> list[str]:
+def filter_missed_red_flags(
+    red_flags: list[Any],
+    record: dict[str, Any],
+    measured: list[Any] | None = None,
+    include_patient: bool = False,
+) -> list[str]:
     measured_items = collect_measured_items(record, measured)
     missed = []
     for flag in red_flags or []:
         pieces = _split_red_flag(flag)
-        uncovered = [piece for piece in pieces if not _red_flag_piece_covered(piece, record, measured_items)]
+        uncovered = [
+            piece for piece in pieces
+            if not _red_flag_piece_covered(piece, record, measured_items, include_patient=include_patient)
+        ]
         if len(pieces) > 1:
             missed.extend(uncovered)
         elif uncovered:
@@ -369,25 +474,86 @@ def filter_missed_red_flags(red_flags: list[Any], record: dict[str, Any], measur
     return _unique(missed)
 
 
-def build_feedback_evidence(case_data: dict[str, Any], record: dict[str, Any], disclosed: list[str] | None = None, measured: list[Any] | None = None) -> dict[str, Any]:
+def collect_case_red_flags(case_data: dict[str, Any], limit: int = 12) -> list[str]:
+    """Collect and semantically deduplicate red flags from every case layer."""
+    raw: list[str] = []
+    for value in (
+        case_data.get("red_flags") or [],
+        (case_data.get("feedback") or {}).get("key_red_flag") or [],
+        (case_data.get("dynamic_feedback") or {}).get("key_red_flag") or [],
+    ):
+        if isinstance(value, list):
+            raw.extend(str(item) for item in value if item)
+        elif value:
+            raw.extend(_split_red_flag(value))
+    for state in case_data.get("patient_states") or []:
+        raw.extend(str(item) for item in (state.get("risk_signals") or []) if item)
+
+    result: list[str] = []
+    seen: set[str] = set()
+    for flag in raw:
+        for piece in _split_red_flag(flag):
+            key = _red_flag_concept(piece)
+            if key and key not in seen:
+                seen.add(key)
+                result.append(piece)
+            if len(result) >= limit:
+                return result
+    return result
+
+
+def _red_flag_concept(flag: Any) -> str:
+    text = normalize_text(flag)
+    concepts = (
+        ("maternal_risk", ("育龄", "妊娠", "怀孕", "孕产妇", "月经", "阴道流血")),
+        ("shock_perfusion", ("休克", "低血压", "血压下降", "灌注差")),
+        ("tachycardia", ("心率", "hr", "脉搏", "心动过速")),
+        ("hypoxia", ("spo2", "血氧", "低氧", "氧饱和")),
+        ("cardiac_chest_pain", ("压榨", "放射", "胸痛", "胸闷")),
+        ("poor_perfusion_appearance", ("冷汗", "大汗", "苍白", "湿冷")),
+        ("deteriorating_pain", ("疼痛加重", "疼痛明显加重", "剧烈疼痛")),
+        ("dizziness_syncope", ("头晕", "晕厥", "意识")),
+        ("respiratory_distress", ("气促", "气短", "呼吸困难", "呼吸增快")),
+        ("acute_abdomen", ("急腹症", "腹膜刺激", "反跳痛", "腹肌紧张", "板状腹", "腹部紧张", "拒按")),
+    )
+    for concept, terms in concepts:
+        if any(term in text for term in terms):
+            return concept
+    return re.sub(r"\d+(?:\.\d+)?|次/分|mmhg|%", "", compact_text(text))
+
+
+def build_feedback_evidence(
+    case_data: dict[str, Any],
+    record: dict[str, Any],
+    disclosed: list[str] | None = None,
+    measured: list[Any] | None = None,
+    include_patient: bool = False,
+) -> dict[str, Any]:
     disclosed_set = {str(item) for item in (disclosed or record.get("disclosed_slots") or [])}
     slots = case_data.get("dialogue_state_machine", {}).get("slots", []) or []
     covered_slots = [
         slot.get("label") or slot.get("slot_id")
         for slot in slots
-        if slot.get("is_required", True) is not False and is_slot_covered(slot, record, disclosed_set)
+        if slot.get("is_required", True) is not False
+        and is_slot_covered(slot, record, disclosed_set, include_patient=include_patient)
     ]
     measured_items = sorted(collect_measured_items(record, measured))
-    red_flags = case_data.get("red_flags") or []
+    red_flags = collect_case_red_flags(case_data)
     covered_red_flags = []
     for flag in red_flags:
         pieces = _split_red_flag(flag)
-        covered_red_flags.extend([piece for piece in pieces if _red_flag_piece_covered(piece, record, set(measured_items))])
+        covered_red_flags.extend([
+            piece for piece in pieces
+            if _red_flag_piece_covered(piece, record, set(measured_items), include_patient=include_patient)
+        ])
 
     covered_items = _unique([*covered_slots, *covered_red_flags])
     return {
         "version": FEEDBACK_EVIDENCE_VERSION,
-        "basis": "专家反馈综合已命中的问诊槽位、对话全文、生命体征测量、操作记录和提交说明生成。",
+        "basis": (
+            "专家反馈依据学员提问、已命中的问诊槽位、生命体征测量、操作记录和提交说明生成；"
+            "患者回答只用于核对病例事实，不会替代学员主动采集证据。"
+        ),
         "covered_question_items": _unique(covered_slots)[:12],
         "covered_red_flags": _unique(covered_red_flags)[:12],
         "measured_items": measured_items,

@@ -57,7 +57,7 @@
         "时间和最",
         "高体温"
       ],
-      "answer": "“嗓子痛，有点低烧。”"
+      "answer": "昨天开始嗓子疼，今天有点低烧，量到三十七度八。"
     },
     {
       "id": "q_002",
@@ -77,7 +77,7 @@
         "气促",
         "胸痛"
       ],
-      "answer": "根据病例资料回答。"
+      "answer": "主要是嗓子痛和低烧，没有明显咳得厉害，也没有胸痛或喘不上气。"
     },
     {
       "id": "q_004",
@@ -87,7 +87,7 @@
         "颈部肿胀",
         "声音改变"
       ],
-      "answer": "“嗓子痛，有点低烧。”"
+      "answer": "身上没起疹子，脖子不肿，说话声音跟平时一样。"
     },
     {
       "id": "q_005",
@@ -97,7 +97,7 @@
         "免疫低下",
         "或特殊用"
       ],
-      "answer": "普通成人"
+      "answer": "身体底子好，没什么老毛病，平时不吃药。"
     },
     {
       "id": "q_006",
@@ -108,7 +108,7 @@
         "者或聚集",
         "性发病"
       ],
-      "answer": "根据病例资料回答。"
+      "answer": "室友上星期感冒了，估计是被他传染的。"
     },
     {
       "id": "chief_complaint",
@@ -436,7 +436,7 @@
           "ask_onset_time"
         ],
         "answer_facts": [
-          "刚才开始的，大概十来分钟。"
+          "昨天开始嗓子疼，今天有点低烧，量到三十七度八。"
         ],
         "is_required": true,
         "score_tags": [
@@ -451,7 +451,7 @@
           "ask_severity"
         ],
         "answer_facts": [
-          "疼痛评分约3.0分。"
+          "咽东西的时候疼，能吃能喝，不流口水，疼得不算厉害。"
         ],
         "is_required": true,
         "score_tags": [
@@ -481,7 +481,7 @@
           "ask_chief_complaint"
         ],
         "answer_facts": [
-          "这个我说不太清楚。"
+          "身上没起疹子，脖子不肿，说话声音跟平时一样。"
         ],
         "is_required": true,
         "score_tags": [
@@ -496,7 +496,7 @@
           "ask_past_history"
         ],
         "answer_facts": [
-          "普通成人"
+          "身体底子好，没什么老毛病，平时不吃药。"
         ],
         "is_required": true,
         "score_tags": [
@@ -511,7 +511,7 @@
           "ask_breathing"
         ],
         "answer_facts": [
-          "按压和活动时更痛，安静不动稍好。"
+          "室友上星期感冒了，估计是被他传染的。"
         ],
         "is_required": true,
         "score_tags": [
@@ -1016,9 +1016,6 @@
       "咽痛气道红旗",
       "呼吸道分区",
       "动态复评升级",
-      "十二",
-      "输出限制 不写治疗处方",
-      "不写药物剂量",
       "不写成医生诊断题",
       "不让虚拟患者一开始暴露所有关键信息",
       "不省略评分细则",
@@ -1166,7 +1163,8 @@
         "event_description": "体温升至38.5℃，咽痛加重至5/10，但仍无气促，SpO₂ 98%。",
         "visible_to_student": true,
         "student_prompt": "请关注患者病情变化",
-        "severe_error_code": "NO_REASSESS_AFTER_WORSENING"
+        "severe_error_code": "NO_REASSESS_AFTER_WORSENING",
+        "patient_state_id": "T40_event_1"
       },
       {
         "event_id": "event_002",
@@ -1183,7 +1181,8 @@
         "event_description": "吞咽困难加重，声音略含糊，颈部不适，仍清醒，SpO₂ 97%。",
         "visible_to_student": true,
         "student_prompt": "请关注患者病情变化",
-        "severe_error_code": "NO_REASSESS_AFTER_WORSENING"
+        "severe_error_code": "NO_REASSESS_AFTER_WORSENING",
+        "patient_state_id": "T60_event_2"
       }
     ],
     "reassessment_required_items": [

@@ -29,6 +29,37 @@ FOLLOW_UP_OPTIONS = {
 REASSESSMENT_OPTIONS = {"observe_waiting", "reassess_5", "reassess_10", "reassess_15", "reassess_30"}
 
 
+def selected_reassessment_interval(record: dict[str, Any]) -> int | None:
+    """Return the learner's first explicit reassessment interval.
+
+    The follow-up decision panel is the authoritative source. Legacy initial
+    triage records are only used when no explicit follow-up decision exists.
+    """
+    decisions = sorted(
+        record.get("follow_up_decisions") or [],
+        key=lambda item: (
+            _as_int(item.get("simulation_minute"), 0) or 0,
+            str(item.get("created_at") or ""),
+        ),
+    )
+    for decision in decisions:
+        option = str(decision.get("selected_option") or "")
+        if option not in REASSESSMENT_OPTIONS:
+            continue
+        minutes = _as_int(
+            decision.get("selected_interval_minutes", decision.get("selected_time")),
+            None,
+        )
+        if minutes is not None and minutes > 0:
+            return minutes
+    for decision in record.get("triage_decisions") or []:
+        if decision.get("decision_type") == "initial":
+            minutes = _as_int(decision.get("reassessment_minutes"), None)
+            if minutes is not None and minutes > 0:
+                return minutes
+    return None
+
+
 def build_follow_up_policy(case_data: dict[str, Any]) -> dict[str, Any]:
     """Build backend-only follow-up policy from explicit or legacy case fields."""
     explicit_required = case_data.get("requires_reassessment")
@@ -120,12 +151,22 @@ def record_follow_up_decision(record: dict[str, Any], case_data: dict[str, Any],
 
     minute = _current_minute(record)
     selected_time = _selected_time(option, payload)
+    scheduled_reassessment_minute = (
+        minute + selected_time
+        if option in REASSESSMENT_OPTIONS and selected_time is not None
+        else None
+    )
     evaluation = evaluate_follow_up_choice(policy, option, selected_time, record)
     decision = {
         "decision_id": f"followup-{len(record.get('follow_up_decisions') or []) + 1}",
         "decision_type": "follow_up_management",
         "selected_option": option,
         "selected_time": selected_time,
+        # selected_time remains the relative interval for compatibility. Keep
+        # the absolute due minute separate so repeated "15 minutes later"
+        # decisions advance T0 -> T15 -> T30 instead of stalling at T15.
+        "selected_interval_minutes": selected_time,
+        "scheduled_reassessment_minute": scheduled_reassessment_minute,
         "case_stage": payload.get("case_stage") or _current_stage(record),
         "simulation_minute": minute,
         "whether_correct": evaluation["whether_correct"],
@@ -147,6 +188,8 @@ def record_follow_up_decision(record: dict[str, Any], case_data: dict[str, Any],
         "detail": {
             "selected_option": option,
             "selected_time": selected_time,
+            "selected_interval_minutes": selected_time,
+            "scheduled_reassessment_minute": scheduled_reassessment_minute,
             "case_stage": decision["case_stage"],
         },
         "is_key_action": True,
@@ -161,7 +204,8 @@ def record_follow_up_decision(record: dict[str, Any], case_data: dict[str, Any],
     state = record.setdefault("timeline_state", {})
     state["awaiting_follow_up_decision"] = False
     if option in REASSESSMENT_OPTIONS:
-        state["next_reassessment_due"] = selected_time or policy["recommended_reassessment_time"]
+        interval = selected_time or policy["recommended_reassessment_time"]
+        state["next_reassessment_due"] = minute + interval
     if option == "upgrade_notify_doctor":
         record.setdefault("notification_events", []).append({
             "simulation_minute": minute,
@@ -239,6 +283,14 @@ def evaluate_follow_up_choice(
             "feedback_message": "当前病情相对稳定，缺乏明确复评指征，过度复评会降低分诊效率。",
         }
     if option_is_upgrade:
+        high_risk_static = dynamic_type == "critical" or int(policy.get("standard_final_rank") or 4) <= 2
+        if high_risk_static:
+            return {
+                "whether_correct": True,
+                "score_change": 4,
+                "issue_code": "",
+                "feedback_message": "该病例属于高危/优先处置场景，选择立即升级处理或通知医生是合理的安全处置。",
+            }
         return {
             "whether_correct": False,
             "score_change": -4,
@@ -262,6 +314,87 @@ def should_advance_after_decision(result: dict[str, Any]) -> bool:
         and decision.get("selected_option") in REASSESSMENT_OPTIONS
         and decision.get("whether_correct") is True
     )
+
+
+def _same_minute_reassessment(record: dict[str, Any], minute: int) -> bool:
+    """Return whether the learner actually reassessed at this exact node."""
+    for reassessment in (record.get("timeline_state") or {}).get("reassessments") or []:
+        if _as_int(reassessment.get("minute"), -1) == minute:
+            return True
+    for log in record.get("vital_measurement_log") or []:
+        if _as_int(log.get("simulation_minute"), -1) == minute and (
+            log.get("measurement_ids") or log.get("canonical_items") or log.get("result")
+        ):
+            return True
+    for action in record.get("student_actions") or []:
+        if _as_int(action.get("simulation_minute"), -1) != minute:
+            continue
+        detail = action.get("detail") if isinstance(action.get("detail"), dict) else {}
+        if detail.get("source") == "final_submit":
+            continue
+        if action.get("action_type") in {"reassess", "observe_patient", "measure_vitals", "measure_vital"}:
+            return True
+    return False
+
+
+def _decision_meets_final_standard(decision: dict[str, Any], case_data: dict[str, Any]) -> bool:
+    level_rank = {"Ⅰ级": 1, "Ⅱ级": 2, "Ⅲ级": 3, "Ⅳ级": 4}
+    selected_level = str(decision.get("level") or decision.get("selected_level") or "")
+    selected_area = str(decision.get("area") or decision.get("zone") or decision.get("selected_zone") or "")
+    standard_level = str(
+        case_data.get("standard_final_triage_level")
+        or (case_data.get("standard_answer") or {}).get("triage_level")
+        or ""
+    )
+    if not selected_level or not selected_area:
+        return False
+    if standard_level and level_rank.get(selected_level, 5) > level_rank.get(standard_level, 5):
+        return False
+    rank = level_rank.get(selected_level, 5)
+    if rank == 1:
+        return any(token in selected_area for token in ("红区", "抢救", "复苏", "急诊优先"))
+    if rank == 2:
+        return any(token in selected_area for token in ("红区", "抢救", "绿色通道", "专病", "优先", "黄区"))
+    return bool(selected_area)
+
+
+def _same_minute_safe_management(record: dict[str, Any], case_data: dict[str, Any], minute: int) -> bool:
+    for action in record.get("student_actions") or []:
+        if _as_int(action.get("simulation_minute"), -1) != minute:
+            continue
+        if action.get("action_type") in {"upgrade_triage", "notify_doctor"}:
+            return True
+        if action.get("action_type") == "submit":
+            detail = action.get("detail") if isinstance(action.get("detail"), dict) else {}
+            if _decision_meets_final_standard(detail, case_data):
+                return True
+    return any(
+        decision.get("decision_type") == "reassessment"
+        and _as_int(decision.get("simulation_minute"), -1) == minute
+        and _decision_meets_final_standard(decision, case_data)
+        for decision in record.get("triage_decisions") or []
+    )
+
+
+def is_follow_up_issue_resolved(
+    record: dict[str, Any],
+    case_data: dict[str, Any],
+    decision: dict[str, Any],
+) -> bool:
+    """Resolve only same-node workflow corrections, never later remediation.
+
+    A learner may click "complete" at a deterioration node and immediately
+    finish the already performed reassessment by recording the upgraded triage
+    and doctor notification. That should not remain a permanent critical error.
+    An early missed follow-up corrected at a later simulated minute remains an
+    error and is deliberately not cleared here.
+    """
+    if decision.get("issue_code") != "MISSED_REQUIRED_FOLLOW_UP":
+        return False
+    minute = _as_int(decision.get("simulation_minute"), -1)
+    if minute is None or minute < 0:
+        return False
+    return _same_minute_reassessment(record, minute) and _same_minute_safe_management(record, case_data, minute)
 
 
 def score_follow_up_decisions(record: dict[str, Any], case_data: dict[str, Any], max_score: int = 8) -> dict[str, Any]:
@@ -303,14 +436,19 @@ def score_follow_up_decisions(record: dict[str, Any], case_data: dict[str, Any],
             "summary": "稳定病例未强制要求候诊复评。",
         }
 
-    best = max(decisions, key=lambda item: float(item.get("score_change") or 0))
-    issue_codes = [item.get("issue_code") for item in decisions if item.get("issue_code")]
-    if best.get("whether_correct"):
+    resolved_decisions = [
+        item for item in decisions
+        if is_follow_up_issue_resolved(record, case_data, item)
+    ]
+    active_decisions = [item for item in decisions if item not in resolved_decisions]
+    best = max(active_decisions, key=lambda item: float(item.get("score_change") or 0)) if active_decisions else None
+    issue_codes = [item.get("issue_code") for item in active_decisions if item.get("issue_code")]
+    if best is None or best.get("whether_correct"):
         score = max_score
     else:
         score = max(0, min(max_score, max_score + int(best.get("score_change") or 0)))
     errors = []
-    for decision in decisions:
+    for decision in active_decisions:
         if decision.get("issue_code") == "MISSED_REQUIRED_FOLLOW_UP":
             critical = policy["case_dynamic_type"] in {"potential_deterioration", "progressive_deterioration", "critical"}
             errors.append(_follow_up_error("MISSED_REQUIRED_FOLLOW_UP", "需要复评/观察的患者未安排候诊复评", critical))
@@ -324,9 +462,14 @@ def score_follow_up_decisions(record: dict[str, Any], case_data: dict[str, Any],
         "max": max_score,
         "issue_codes": [code for code in issue_codes if code],
         "serious_errors": errors,
-        "summary": best.get("feedback_message", ""),
+        "summary": (
+            best.get("feedback_message", "")
+            if best
+            else "已在同一时间节点完成复评、重新分诊和必要的安全处置。"
+        ),
         "policy": policy,
         "decisions": decisions,
+        "resolved_issue_codes": [item.get("issue_code") for item in resolved_decisions if item.get("issue_code")],
     }
 
 

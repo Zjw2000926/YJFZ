@@ -20,7 +20,7 @@ from sqlalchemy.orm import Session
 from services.triage_repository import (
     list_cases, get_case, get_case_safe,
     start_record, append_message, record_action,
-    submit_record, get_record, list_records, save_score,
+    submit_record, get_record, get_case_for_record, list_records, save_score,
     normalize_triage_level, delete_records,
 )
 from services.triage_patient_v1 import match_question, get_vital_signs
@@ -32,6 +32,7 @@ from services.triage_scoring_real_rubric import score_triage_real_rubric
 from services.triage_intent import match_intent
 from services.triage_rules.engine import evaluate as rule_evaluate
 from services.triage_stats import get_overview, get_student_stats
+from config import TRIAGE_REQUIRE_LLM_PATIENT_REPLY
 from services.triage_admin_repository import (
     list_cohorts, get_cohort, create_cohort, add_member, remove_member,
     list_tasks, list_tasks_for_user, get_task, create_task, assign_task, delete_task, delete_tasks, delete_cohorts,
@@ -54,6 +55,207 @@ from services.triage_follow_up import (
 )
 
 router = APIRouter(prefix="/api/triage", tags=["预检分诊"])
+MANAGEMENT_ROLES = ("teacher", "reviewer", "admin")
+CASE_REVIEW_ROLES = ("reviewer", "admin")
+TEACHER_ADMIN_ROLES = ("teacher", "admin")
+ASSESSMENT_MODES = ("exam", "osce")
+
+
+def _require_roles(current_user: User, allowed_roles: tuple[str, ...], detail: str = "Permission denied") -> None:
+    if current_user.role not in allowed_roles:
+        raise HTTPException(status_code=403, detail=detail)
+
+
+_SCORE_SUMMARY_FIELDS = {
+    "total_score", "effective_score", "pass_status",
+    "severe_error_triggered", "severe_error_codes",
+    "teacher_review",
+}
+_DETAILED_FEEDBACK_FIELDS = {
+    "score_detail", "score_explanations", "score_explanation_version",
+    "feedback", "rule_result", "timeline_report", "core_scores",
+    "complex_scores", "criterion_scores", "critical_failures",
+    "missed_required_questions", "missed_measurements", "missed_red_flags",
+    "scoring_version", "rubric_version", "rule_set_version", "app_version",
+    "assessment_provenance",
+    "competency_debrief",
+}
+_STANDARD_ANSWER_FIELDS = {"standard_answer"}
+_RESULT_FIELDS = _SCORE_SUMMARY_FIELDS | _DETAILED_FEEDBACK_FIELDS | _STANDARD_ANSWER_FIELDS
+
+
+def _attach_result_release_metadata(record: dict) -> dict:
+    visible = dict(record or {})
+    is_exam = visible.get("mode") in ("exam", "osce")
+    task = get_task(visible.get("task_id")) if visible.get("task_id") else None
+    if task:
+        visible["task_title"] = task.get("title", "")
+        visible["score_released"] = bool(task.get("score_released", task.get("show_feedback_immediately", visible.get("show_feedback_immediately", not is_exam))))
+        visible["show_feedback_immediately"] = bool(task.get("show_feedback_immediately", visible.get("show_feedback_immediately", not is_exam)))
+        visible["show_standard_answer"] = bool(task.get("show_standard_answer", visible.get("show_standard_answer", False)))
+        visible["results_released_at"] = task.get("results_released_at")
+        visible["results_release_note"] = task.get("results_release_note", "")
+        return visible
+    visible["score_released"] = bool(visible.get("score_released", visible.get("show_feedback_immediately", not is_exam)))
+    visible["show_feedback_immediately"] = bool(visible.get("show_feedback_immediately", not is_exam))
+    visible["show_standard_answer"] = bool(visible.get("show_standard_answer", False if is_exam else True))
+    return visible
+
+
+def _strip_standard_from_timeline_report(report):
+    if not isinstance(report, dict):
+        return report
+    result = dict(report)
+    for key in list(result.keys()):
+        if key.startswith("standard_") or key in {"standard_answer", "standard_basis"}:
+            result.pop(key, None)
+    return result
+
+
+def _collect_standard_answer_tokens(record: dict) -> list[str]:
+    tokens: list[str] = []
+
+    def add(value):
+        if value is None:
+            return
+        if isinstance(value, (list, tuple, set)):
+            for item in value:
+                add(item)
+            return
+        text = str(value).strip()
+        if len(text) >= 2 and text not in tokens:
+            tokens.append(text)
+
+    standard = record.get("standard_answer") or {}
+    if isinstance(standard, dict):
+        for key in (
+            "triage_level", "triage_zone", "standard_initial_triage_level",
+            "standard_final_triage_level", "standard_initial_area",
+            "standard_final_area", "standard_area", "disposition",
+        ):
+            add(standard.get(key))
+
+    timeline = record.get("timeline_report") or {}
+    if isinstance(timeline, dict):
+        for key, value in timeline.items():
+            if key.startswith("standard_"):
+                add(value)
+
+    return tokens
+
+
+def _redact_standard_tokens(value, tokens: list[str]):
+    if not tokens:
+        return value
+    replacement = "标准答案待发布"
+    if isinstance(value, str):
+        redacted = value
+        for token in tokens:
+            redacted = redacted.replace(token, replacement)
+        return redacted
+    if isinstance(value, list):
+        return [_redact_standard_tokens(item, tokens) for item in value]
+    if isinstance(value, tuple):
+        return tuple(_redact_standard_tokens(item, tokens) for item in value)
+    if isinstance(value, dict):
+        return {key: _redact_standard_tokens(item, tokens) for key, item in value.items()}
+    return value
+
+
+def _redact_standard_answer_hints(record: dict, tokens: list[str] | None = None) -> dict:
+    tokens = tokens if tokens is not None else _collect_standard_answer_tokens(record)
+    if not tokens:
+        return record
+    result = dict(record)
+    for key in _SCORE_SUMMARY_FIELDS | _DETAILED_FEEDBACK_FIELDS:
+        if key in result:
+            result[key] = _redact_standard_tokens(result[key], tokens)
+    if "severe_errors" in result:
+        result["severe_errors"] = _redact_standard_tokens(result["severe_errors"], tokens)
+    return result
+
+
+def _filter_exam_result_fields_for_student(record: dict) -> dict:
+    visible = _attach_result_release_metadata(record)
+    if visible.get("mode") not in ("exam", "osce"):
+        return visible
+
+    score_released = bool(visible.get("score_released"))
+    feedback_released = bool(visible.get("show_feedback_immediately"))
+    standard_released = bool(visible.get("show_standard_answer"))
+    standard_tokens = _collect_standard_answer_tokens(visible)
+
+    if not score_released:
+        for key in _RESULT_FIELDS:
+            visible.pop(key, None)
+        return visible
+
+    if not feedback_released:
+        for key in _DETAILED_FEEDBACK_FIELDS | _STANDARD_ANSWER_FIELDS:
+            visible.pop(key, None)
+        return _redact_standard_answer_hints(visible, standard_tokens)
+
+    if not standard_released:
+        for key in _STANDARD_ANSWER_FIELDS:
+            visible.pop(key, None)
+        if "timeline_report" in visible:
+            visible["timeline_report"] = _strip_standard_from_timeline_report(visible.get("timeline_report"))
+        visible = _redact_standard_answer_hints(visible, standard_tokens)
+
+    return visible
+
+
+def _filter_record_for_view(record: dict, current_user: User) -> dict:
+    visible = _attach_result_release_metadata(record)
+    # The immutable snapshot contains the complete case answer pack and is
+    # strictly backend-only. Managers receive provenance, not raw answers.
+    visible.pop("assessment_case_snapshot", None)
+    if current_user.role in MANAGEMENT_ROLES:
+        return visible
+    return _filter_exam_result_fields_for_student(visible)
+
+
+def _filter_score_for_view(score: dict, visible_record: dict, current_user: User):
+    if current_user.role in MANAGEMENT_ROLES:
+        return score
+    if visible_record.get("mode") not in ("exam", "osce"):
+        return score
+    if not visible_record.get("score_released"):
+        return None
+    if not score:
+        return score
+
+    if not visible_record.get("show_feedback_immediately"):
+        allowed = {
+            "total_score", "effective_score", "pass_status",
+            "severe_error_triggered", "severe_errors",
+        }
+        result = {key: value for key, value in score.items() if key in allowed}
+        result["standard_answer"] = score.get("standard_answer")
+        result = _redact_standard_answer_hints(result)
+        result.pop("standard_answer", None)
+        return result
+
+    result = dict(score)
+    if not visible_record.get("show_standard_answer"):
+        result.pop("standard_answer", None)
+        if "timeline_report" in result:
+            result["timeline_report"] = _strip_standard_from_timeline_report(result.get("timeline_report"))
+        result["standard_answer"] = score.get("standard_answer")
+        result = _redact_standard_answer_hints(result)
+        result.pop("standard_answer", None)
+    return result
+
+
+def _get_record_for_single_export(record_id: str, current_user: User) -> dict:
+    record = get_record(
+        record_id,
+        user_id=None if current_user.role in MANAGEMENT_ROLES else current_user.id,
+    )
+    if not record:
+        raise HTTPException(status_code=404, detail="记录不存在")
+    record = _ensure_record_score_explanations(record)
+    return _filter_record_for_view(record, current_user)
 
 
 # ── 请求模型 ──
@@ -119,11 +321,22 @@ def submit_case_review_early(case_id: str, req: dict, current_user: User = Depen
         raise HTTPException(status_code=404, detail="病例不存在")
     status = req.get("status", "approved")
     comment = req.get("comment", "")
+    if current_user.role == "teacher" and status != "pending_review":
+        raise HTTPException(status_code=403, detail="教师只能提交病例待审核；通过、拒绝和归档必须由审核员或管理员完成")
+    if status in {"approved", "rejected", "archived"} and current_user.role not in CASE_REVIEW_ROLES:
+        raise HTTPException(status_code=403, detail="仅审核员或管理员可以完成病例审核")
     if status == "approved":
-        from services.case_validator import validate_case
-        result = validate_case(case)
-        if not result.get("valid"):
-            raise HTTPException(status_code=400, detail={"message": "病例结构校验未通过，不能审核通过", "errors": result.get("errors", [])})
+        from services.case_readiness import evaluate_case_readiness
+        readiness = evaluate_case_readiness(case)
+        if not readiness.get("ready"):
+            raise HTTPException(
+                status_code=400,
+                detail={
+                    "message": "病例训练就绪度校验未通过，不能审核通过",
+                    "errors": readiness.get("errors", []),
+                    "readiness_version": readiness.get("version"),
+                },
+            )
     try:
         return review_case(case_id, current_user.id, status, comment)
     except ValueError as exc:
@@ -138,7 +351,9 @@ def get_case_review_detail(external_id: str, current_user: User = Depends(get_cu
     if not case:
         raise HTTPException(status_code=404, detail="病例不存在")
     from services.case_validator import validate_case
+    from services.case_readiness import evaluate_case_readiness
     validation = case.get("_validation") or validate_case(case)
+    readiness = evaluate_case_readiness(case)
     review = get_case_review(external_id)
     return {
         "case": {
@@ -172,6 +387,7 @@ def get_case_review_detail(external_id: str, current_user: User = Depends(get_cu
             "feedback": case.get("feedback") or case.get("dynamic_feedback") or {},
             "review": review,
             "validation": validation,
+            "readiness": readiness,
         }
     }
 
@@ -236,7 +452,7 @@ def start_training(req: TriageStartRequest, current_user: User = Depends(get_cur
         _save_record(record)
         if task:
             create_assignment_attempt(task, record)
-        return {
+        response_payload = {
             "record_id": record["id"],
             "case_external_id": record["case_external_id"],
             "variant_id": req.variant_id,
@@ -247,6 +463,18 @@ def start_training(req: TriageStartRequest, current_user: User = Depends(get_cur
             "time_limit_minutes": record.get("time_limit_minutes"),
             "opening_line": record["messages"][0]["content"] if record.get("messages") else "",
         }
+        if case:
+            from services.triage_timeline import get_current_patient_state, sanitize_patient_state_for_mode
+            response_payload["patient_state"] = sanitize_patient_state_for_mode(
+                get_current_patient_state(record, case),
+                record.get("mode", "practice"),
+            )
+        if record.get("mode") not in ASSESSMENT_MODES:
+            response_payload["total_required_slots"] = len([
+                slot for slot in (case.get("dialogue_state_machine", {}).get("slots", []) if case else [])
+                if slot.get("is_required")
+            ])
+        return response_payload
     except ValueError as e:
         raise HTTPException(status_code=404, detail=str(e))
 
@@ -261,7 +489,7 @@ def get_records(current_user: User = Depends(get_current_user)):
 @router.get("/training/records/all")
 def get_all_records(current_user: User = Depends(get_current_user)):
     """教师查看所有训练记录"""
-    if current_user.role not in ("teacher", "reviewer", "admin"):
+    if current_user.role not in ("teacher", "admin"):
         raise HTTPException(status_code=403, detail="仅教师可查看全部记录")
     from services.triage_repository import list_records
     records = list_records(user_id=None)
@@ -291,25 +519,17 @@ def delete_training_record(record_id: str, current_user: User = Depends(get_curr
 @router.get("/training/records/{record_id}")
 def get_record_detail(record_id: str, current_user: User = Depends(get_current_user)):
     """获取训练记录详情"""
-    record = get_record(record_id, user_id=None if current_user.role in ("teacher", "reviewer", "admin") else current_user.id)
+    record = get_record(record_id, user_id=None if current_user.role in MANAGEMENT_ROLES else current_user.id)
     if not record:
         raise HTTPException(status_code=404, detail="训练记录不存在")
     record = _ensure_record_score_explanations(record)
-    task = get_task(record.get("task_id")) if record.get("task_id") else None
-    if task:
-        record = dict(record)
-        record["task_title"] = task.get("title", "")
-        record["score_released"] = bool(task.get("score_released", task.get("show_feedback_immediately", record.get("show_feedback_immediately", False))))
-        record["show_feedback_immediately"] = bool(task.get("show_feedback_immediately", record.get("show_feedback_immediately", False)))
-        record["show_standard_answer"] = bool(task.get("show_standard_answer", record.get("show_standard_answer", False)))
-        record["results_released_at"] = task.get("results_released_at")
-        record["results_release_note"] = task.get("results_release_note", "")
+    record = _filter_record_for_view(record, current_user)
     return {"record": record}
 
 
 def _ensure_record_score_explanations(record: dict) -> dict:
     """Backfill criterion-level score explanations for records scored before this feature."""
-    case = get_case(record.get("case_external_id", ""))
+    case = get_case_for_record(record)
     if not case:
         return record
     record = dict(record)
@@ -324,7 +544,22 @@ def _ensure_record_score_explanations(record: dict) -> dict:
             record["total_score"] = refreshed.get("total_score", record.get("total_score"))
             record["pass_status"] = refreshed.get("pass_status", record.get("pass_status"))
             record["severe_error_triggered"] = refreshed.get("severe_error_triggered", record.get("severe_error_triggered", False))
-            record["severe_error_codes"] = refreshed.get("severe_errors", record.get("severe_error_codes", []))
+            severe_errors = refreshed.get("severe_errors", []) or []
+            serious_codes = refreshed.get("serious_error_codes") or [
+                item.get("code") if isinstance(item, dict) else str(item)
+                for item in severe_errors
+                if item
+            ]
+            record["severe_errors"] = severe_errors
+            record["severe_error_codes"] = serious_codes
+            record["serious_error_triggered"] = refreshed.get(
+                "serious_error_triggered",
+                refreshed.get("severe_error_triggered", False),
+            )
+            record["serious_error_codes"] = serious_codes
+            record["serious_error_reasons"] = refreshed.get("serious_error_reasons", [])
+            record["final_result"] = refreshed.get("final_result", "")
+            record["override_reason"] = refreshed.get("override_reason", "")
             record["score_detail"] = refreshed.get("detail_scores", record.get("score_detail"))
             record["score_explanations"] = refreshed.get("score_explanations", record.get("score_explanations", []))
             record["score_explanation_version"] = refreshed.get("score_explanation_version", record.get("score_explanation_version", ""))
@@ -339,7 +574,10 @@ def _ensure_record_score_explanations(record: dict) -> dict:
             record["rule_set_version"] = refreshed.get("rule_set_version", record.get("rule_set_version", ""))
             record["effective_score"] = refreshed.get("effective_score", refreshed.get("total_score", record.get("effective_score")))
             record["criterion_scores"] = refreshed.get("criterion_scores", record.get("criterion_scores", []))
-            record["critical_failures"] = refreshed.get("critical_failures", record.get("critical_failures", []))
+            record["critical_failures"] = refreshed.get("critical_failures") or [
+                item for item in severe_errors
+                if isinstance(item, dict) and item.get("critical_fail")
+            ]
             record["missed_required_questions"] = (record.get("feedback") or {}).get("missed_required_questions", [])
             record["missed_measurements"] = (record.get("feedback") or {}).get("missed_measurements", [])
             record["missed_red_flags"] = (record.get("feedback") or {}).get("missed_red_flags", [])
@@ -367,6 +605,7 @@ def _ensure_record_score_explanations(record: dict) -> dict:
         "rule_result": record.get("rule_result") or {},
         "timeline_report": record.get("timeline_report") or {},
         "criterion_scores": record.get("criterion_scores") or [],
+        "feedback": record.get("feedback") or {},
     }
     enriched = enrich_score_result(record, case, score_data)
     record = dict(record)
@@ -374,6 +613,7 @@ def _ensure_record_score_explanations(record: dict) -> dict:
     record["score_explanations"] = enriched.get("score_explanations", [])
     record["criterion_scores"] = enriched.get("criterion_scores", record.get("criterion_scores", []))
     record["score_explanation_version"] = enriched.get("score_explanation_version", SCORE_EXPLANATION_VERSION)
+    record["feedback"] = enriched.get("feedback", record.get("feedback") or {})
     needs_save = True
     if enriched.get("timeline_report"):
         record["timeline_report"] = enriched["timeline_report"]
@@ -391,49 +631,117 @@ def _ensure_record_score_explanations(record: dict) -> dict:
 @router.post("/training/{record_id}/message")
 async def send_message(record_id: str, req: TriageMessageRequest,
                        current_user: User = Depends(get_current_user)):
-    """向虚拟患者发送消息（V1：关键词匹配，不调LLM）"""
+    """向虚拟患者发送消息。
+
+    规则层只负责限定病例事实边界，最终患者回答必须经 LLM API 生成。
+    只有 LLM 成功产出患者回答后，才把学生消息和患者回复成对写入记录，
+    避免 API 故障时留下只有提问、没有回答的脏对话证据。
+    """
     record = get_record(record_id, user_id=current_user.id)
     if not record:
         raise HTTPException(status_code=404, detail="训练记录不存在")
     if record.get("status") != "in_progress":
         raise HTTPException(status_code=400, detail="训练已结束")
+    question_simulation_minute = int((record.get("timeline_state") or {}).get("current_simulated_minute") or 0)
 
-    case = get_case(record["case_external_id"])
+    case = get_case_for_record(record)
     if not case:
         raise HTTPException(status_code=500, detail="病例数据丢失")
 
-    # 保存学生消息
-    append_message(record_id, "student", req.content)
-
     # 使用统一拟人化回答服务
     from services.triage_patient_dialogue import generate_triage_patient_reply, require_llm_patient_reply
-    dialog_result = await generate_triage_patient_reply(case, record, req.content)
+    draft_record = dict(record or {})
+    if TRIAGE_REQUIRE_LLM_PATIENT_REPLY:
+        draft_record["_defer_final_llm"] = True
+    dialog_result = await generate_triage_patient_reply(case, draft_record, req.content)
 
-    # 更新记录
-    record = _reload(record_id)
-    try:
-        dialog_result = await require_llm_patient_reply(case, record or {}, req.content, dialog_result)
-    except Exception as exc:
-        raise HTTPException(
-            status_code=503,
-            detail=f"虚拟患者 LLM API 调用失败，未生成模板回复：{str(exc)[:200]}",
-        )
+    # Load a current snapshot for grounding, but never write this snapshot after
+    # the potentially slow LLM call. Timeline actions may complete meanwhile.
+    llm_record = _reload(record_id)
+    if TRIAGE_REQUIRE_LLM_PATIENT_REPLY:
+        try:
+            dialog_result = await require_llm_patient_reply(case, llm_record or {}, req.content, dialog_result)
+        except Exception as exc:
+            try:
+                from services.triage_v6_services import log_ai_event
+                log_ai_event(
+                    record_id,
+                    "triage_patient",
+                    os.getenv("DEEPSEEK_MODEL", ""),
+                    "triage_v2@1.0",
+                    req.content[:200],
+                    "",
+                    {
+                        "reply_mode": (dialog_result or {}).get("reply_mode"),
+                        "status": "failed",
+                        "error": str(exc)[:200],
+                    },
+                )
+            except Exception:
+                pass
+            raise HTTPException(
+                status_code=503,
+                detail={
+                    "code": "TRIAGE_PATIENT_LLM_UNAVAILABLE",
+                    "message": "虚拟患者暂时无法回应，问题未记录，请稍后重试。",
+                    "retryable": True,
+                },
+            )
 
     patient_reply = dialog_result["content"]
     reply_mode = dialog_result["reply_mode"]
     disclosed = dialog_result["disclosed_slots"]
 
+    # Merge dialogue evidence into the latest persisted record. Saving the
+    # pre-LLM snapshot here used to roll T30 back to T15 under normal latency.
+    record = _reload(record_id)
+    if not record:
+        raise HTTPException(status_code=404, detail="训练记录不存在")
+    if record.get("status") != "in_progress":
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "code": "TRAINING_STATE_CHANGED",
+                "message": "训练状态已变化，本次患者回答未写入记录。",
+                "retryable": False,
+            },
+        )
+
     if record:
         ie = record.get("intent_events", [])
         if dialog_result["should_append_disclosed"]:
+            disclosed = list(dict.fromkeys([*(record.get("disclosed_slots") or []), *disclosed]))
             record["disclosed_slots"] = disclosed
             for ms in dialog_result.get("matched_slots", []):
                 ie.append({"intent": dialog_result.get("matched_intents", ["unknown"])[0] if dialog_result.get("matched_intents") else "unknown",
-                            "slot": ms, "matched_by": "dialogue_service", "reply_mode": reply_mode})
+                            "slot": ms, "matched_by": "dialogue_service", "reply_mode": reply_mode,
+                            "simulation_minute": question_simulation_minute})
         elif dialog_result.get("matched_intents"):
             for intent in dialog_result.get("matched_intents", [])[:3]:
-                ie.append({"intent": intent, "slot": None, "matched_by": "dialogue_service", "reply_mode": reply_mode})
+                ie.append({"intent": intent, "slot": None, "matched_by": "dialogue_service", "reply_mode": reply_mode,
+                           "simulation_minute": question_simulation_minute})
         record["intent_events"] = ie
+        asked = record.setdefault("asked_questions", [])
+        for item in [*(dialog_result.get("matched_slots") or []), *(dialog_result.get("matched_intents") or [])]:
+            if item and item not in asked:
+                asked.append(item)
+        from services.triage_timeline import record_student_action
+        record_student_action(record, "ask_question", {
+            "content": req.content,
+            "matched_slots": dialog_result.get("matched_slots") or [],
+            "matched_intents": dialog_result.get("matched_intents") or [],
+            "reply_mode": reply_mode,
+        })
+        try:
+            from services.triage_state_machine import create_state_machine
+            sm = create_state_machine(record)
+            stage = sm.current_stage
+            if question_simulation_minute > 0 or stage in {"WAITING", "REASSESSMENT_DUE", "DETERIORATED", "REASSESSMENT"}:
+                sm.transition("reassess")
+            else:
+                sm.transition("start_history")
+        except Exception:
+            pass
         from services.triage_repository import _save_record
         _save_record(record)
 
@@ -446,9 +754,10 @@ async def send_message(record_id: str, req: TriageMessageRequest,
                          {"reply_mode": reply_mode})
         except: pass
 
-    append_message(record_id, "patient", patient_reply)
+    append_message(record_id, "student", req.content, question_simulation_minute)
+    append_message(record_id, "patient", patient_reply, question_simulation_minute)
 
-    return {
+    response_payload = {
         "reply": patient_reply,
         "reply_mode": reply_mode,
         "llm_called": dialog_result.get("llm_called", False),
@@ -458,6 +767,9 @@ async def send_message(record_id: str, req: TriageMessageRequest,
         "asked_count": len(disclosed),
         "total_questions": len(case.get("dialogue_state_machine", {}).get("slots", [])),
     }
+    if (record or {}).get("mode") in ASSESSMENT_MODES:
+        return {"reply": patient_reply}
+    return response_payload
 
 
 def _reload(record_id: str):
@@ -477,7 +789,7 @@ def measure_vitals(record_id: str, req: TriageMeasureRequest,
     if record.get("status") != "in_progress":
         raise HTTPException(status_code=400, detail="训练已结束")
 
-    case = get_case(record["case_external_id"])
+    case = get_case_for_record(record)
     if not case:
         raise HTTPException(status_code=500, detail="病例数据丢失")
 
@@ -490,59 +802,83 @@ def measure_vitals(record_id: str, req: TriageMeasureRequest,
     else:
         ids = req.measurement_ids
 
-    # 动态病例: 从当前时间点 patient_state 获取体征
+    # 静态和动态病例统一使用同一测量与证据链。动态病例按当前状态
+    # 返回结果，静态病例由 required_measurements 提供基线结果。
     is_dynamic = is_dynamic_case(case)
-    if is_dynamic:
-        from services.triage_timeline import record_student_action
-        from services.vital_sign_service import measure_multiple_vital_signs
-        from services.feedback_evidence import canonical_measurement
-        measurements = measure_multiple_vital_signs(record, case, ids)
-        minute = (record.get("timeline_state") or {}).get("current_simulated_minute", 0)
-        measured_ids = [m["id"] for m in measurements]
-        # P1-3: 先写 student_actions 和更新 measured_vitals，再保存
-        record_student_action(record, "measure_vitals", {"ids": measured_ids, "minute": minute})
-        record["measured_vitals"] = list(set(record.get("measured_vitals", []) + measured_ids))
-        # 记录到 vital_measurement_log：同一分钟同一组测量只保留一条，防止刷点击次数影响评分
-        log = record.get("vital_measurement_log") or []
-        canonical_set = sorted({canonical_measurement(item) for item in measured_ids if item})
-        result_payload = {m["id"]: m["value"] for m in measurements}
-        existing = next(
-            (
-                item for item in log
-                if item.get("simulation_minute") == minute
-                and sorted({canonical_measurement(mid) for mid in (item.get("measurement_ids") or []) if mid}) == canonical_set
-            ),
-            None,
+    from services.triage_timeline import record_student_action
+    from services.vital_sign_service import measure_multiple_vital_signs
+    from services.feedback_evidence import canonical_measurement
+    measurements = measure_multiple_vital_signs(record, case, ids)
+    minute = int((record.get("timeline_state") or {}).get("current_simulated_minute") or 0)
+    measured_ids = [m["id"] for m in measurements]
+    result_payload = {m["id"]: m["value"] for m in measurements}
+    record_student_action(record, "measure_vitals", {
+        "ids": measured_ids,
+        "measurement_ids": measured_ids,
+        "result": result_payload,
+        "minute": minute,
+    })
+    record.setdefault("actions", []).append({
+        "action_type": "measure_vitals",
+        "payload": {"measurement_ids": measured_ids, "result": result_payload, "simulation_minute": minute},
+        "created_at": datetime.now(timezone.utc).isoformat(),
+    })
+    record["measured_vitals"] = list(dict.fromkeys([*(record.get("measured_vitals") or []), *measured_ids]))
+
+    log = record.get("vital_measurement_log") or []
+    canonical_set = sorted({canonical_measurement(item) for item in measured_ids if item})
+    existing = next(
+        (
+            item for item in log
+            if item.get("simulation_minute") == minute
+            and sorted({canonical_measurement(mid) for mid in (item.get("measurement_ids") or []) if mid}) == canonical_set
+        ),
+        None,
+    )
+    if existing:
+        existing["measurement_ids"] = measured_ids
+        existing["canonical_items"] = canonical_set
+        existing["result"] = result_payload
+        existing["repeat_count"] = int(existing.get("repeat_count") or 1) + 1
+    else:
+        log.append({
+            "simulation_minute": minute,
+            "measurement_ids": measured_ids,
+            "canonical_items": canonical_set,
+            "result": result_payload,
+            "measured_at": datetime.now(timezone.utc).isoformat(),
+        })
+    record["vital_measurement_log"] = log
+
+    try:
+        from services.triage_state_machine import create_state_machine
+        sm = create_state_machine(record)
+        reassessment_measurement = is_dynamic and (
+            minute > 0 or sm.current_stage in {"REASSESSMENT_DUE", "DETERIORATED", "REASSESSMENT"}
         )
-        if existing:
-            existing["measurement_ids"] = measured_ids
-            existing["result"] = result_payload
-            existing["repeat_count"] = int(existing.get("repeat_count") or 1) + 1
-        else:
-            log.append({
-                "simulation_minute": minute,
+        if reassessment_measurement:
+            sm.transition("measure_vitals")
+            sm.mark_reassessment_complete()
+            reassessments = record.setdefault("timeline_state", {}).setdefault("reassessments", [])
+            if not any(int(item.get("minute") or -1) == minute for item in reassessments):
+                reassessments.append({
+                    "minute": minute,
+                    "simulation_minute": minute,
+                    "measurement_ids": measured_ids,
+                    "canonical_items": canonical_set,
+                    "completed_at": datetime.now(timezone.utc).isoformat(),
+                })
+            record_student_action(record, "reassess", {
                 "measurement_ids": measured_ids,
                 "canonical_items": canonical_set,
-                "result": result_payload,
+                "source": "vital_measurement",
             })
-        record["vital_measurement_log"] = log
-        # P0-3: 状态机 — measure_vitals
-        try:
-            from services.triage_state_machine import create_state_machine
-            sm = create_state_machine(record)
+        else:
             sm.transition("measure_vitals")
-        except Exception:
-            pass
-        from services.triage_repository import _save_record
-        _save_record(record)
-    else:
-        measurements = get_vital_signs(case, ids)
-
-    # 记录 action (静态病例使用旧方式)
-    if not is_dynamic:
-        record_action(record_id, "measure_vitals", {
-            "measurement_ids": [m["id"] for m in measurements],
-        })
+    except Exception:
+        pass
+    from services.triage_repository import _save_record
+    _save_record(record)
 
     return {"measurements": measurements}
 
@@ -559,7 +895,7 @@ def submit_triage(record_id: str, req: TriageSubmitRequest,
     if record.get("status") not in ("in_progress",):
         raise HTTPException(status_code=400, detail="训练已提交或已结束")
 
-    case = get_case(record["case_external_id"])
+    case = get_case_for_record(record)
     if not case:
         raise HTTPException(status_code=500, detail="病例数据丢失")
 
@@ -593,7 +929,89 @@ def submit_triage(record_id: str, req: TriageSubmitRequest,
     record = get_record(record_id, user_id=current_user.id)
 
     # P0-4/P0-2: submit 动作和 COMPLETED 阶段必须先进入记录，再生成报告
-    from services.triage_timeline import record_student_action
+    from services.case_types import is_dynamic_case
+    from services.triage_reassessment import has_reassessment_evidence, latest_reassessment_trigger_minute
+    from services.triage_rules.models import LEVEL_RANK
+    from services.triage_timeline import record_student_action, record_triage_decision
+    current_minute = int((record.get("timeline_state") or {}).get("current_simulated_minute") or 0)
+    notify_selected = any("通知医生" in str(item) or "notify_doctor" in str(item).lower() or "医生" in str(item) for item in disposition)
+    triage_decisions = record.get("triage_decisions") or []
+    initial_decision = next((d for d in triage_decisions if d.get("decision_type") == "initial"), None)
+    has_reassessment_decision = any(d.get("decision_type") == "reassessment" for d in triage_decisions)
+
+    if is_dynamic_case(case) and initial_decision and current_minute > 0 and not has_reassessment_decision:
+        previous_level = initial_decision.get("level")
+        final_level = normalized_level or req.level
+        latest_change_minute = latest_reassessment_trigger_minute(record)
+        reassessment_performed = has_reassessment_evidence(record, latest_change_minute)
+        record = record_triage_decision(
+            record,
+            "reassessment",
+            final_level,
+            area=req.zone,
+            notify_doctor=notify_selected,
+            reason=reason,
+            disposition=disposition,
+            note=note,
+        )
+        if reassessment_performed:
+            record_student_action(record, "reassess", {
+                "level": final_level,
+                "zone": req.zone,
+                "notify_doctor": notify_selected,
+                "source": "final_submit_inferred_from_evidence",
+                "after_minute": latest_change_minute,
+            })
+        else:
+            record_student_action(record, "retriage_without_reassessment_evidence", {
+                "level": final_level,
+                "zone": req.zone,
+                "source": "final_submit",
+                "after_minute": latest_change_minute,
+            })
+        if previous_level and LEVEL_RANK.get(final_level, 4) < LEVEL_RANK.get(previous_level, 4):
+            record_student_action(record, "upgrade_triage", {
+                "from_level": previous_level,
+                "to_level": final_level,
+                "zone": req.zone,
+                "notify_doctor": notify_selected,
+                "source": "final_submit",
+            })
+        if reassessment_performed:
+            state = record.setdefault("timeline_state", {})
+            state["reassessment_completed"] = True
+            state["reassessment_on_time"] = not bool(state.get("reassessment_overdue"))
+            state["reassessment_due"] = False
+            state["last_reassessment_minute"] = current_minute
+
+    if notify_selected:
+        record_student_action(record, "notify_doctor", {"reason": reason or "最终分诊处置选择通知医生", "source": "final_submit"})
+        notifications = record.setdefault("notification_events", [])
+        if not any(item.get("simulation_minute") == current_minute for item in notifications):
+            notifications.append({
+                "simulation_minute": current_minute,
+                "reason": reason or "最终分诊处置选择通知医生",
+                "source": "final_submit",
+                "timestamp": datetime.now(timezone.utc).isoformat(),
+            })
+
+    if disposition:
+        record_student_action(record, "record_disposition", {
+            "disposition": disposition,
+            "zone": req.zone,
+            "source": "final_submit",
+        })
+    if reason:
+        record_student_action(record, "record_triage_reason", {
+            "reason": reason,
+            "source": "final_submit",
+        })
+    if note:
+        record_student_action(record, "record_note", {
+            "content": note,
+            "source": "final_submit",
+        })
+
     record_student_action(record, "submit", {
         "level": normalized_level or req.level,
         "zone": req.zone,
@@ -604,6 +1022,17 @@ def submit_triage(record_id: str, req: TriageSubmitRequest,
     try:
         from services.triage_state_machine import create_state_machine
         sm = create_state_machine(record)
+        if is_dynamic_case(case) and current_minute > 0:
+            if sm.current_stage in {"REASSESSMENT_DUE", "DETERIORATED", "WAITING"}:
+                sm.transition("reassess")
+            sm.transition("re_triage")
+        if notify_selected:
+            sm.transition("notify_doctor")
+            sm.add_doctor_notification()
+        elif note:
+            sm.transition("record_notes")
+        elif disposition or req.zone:
+            sm.transition("final_disposition")
         sm.transition("submit")
     except Exception:
         pass
@@ -636,7 +1065,10 @@ def submit_triage(record_id: str, req: TriageSubmitRequest,
     # 重新加载含评分
     record = get_record(record_id, user_id=current_user.id)
 
-    return {"record": record, "score": score_result}
+    visible_record = _filter_record_for_view(record, current_user)
+    visible_score = _filter_score_for_view(score_result, visible_record, current_user)
+
+    return {"record": visible_record, "score": visible_score}
 
 
 # ── V2 新增：训练状态 ──
@@ -653,20 +1085,23 @@ def observe_patient(record_id: str, req: ObserveRequest,
     if not record: raise HTTPException(status_code=404)
     if record.get("status") != "in_progress": raise HTTPException(status_code=400)
 
-    case = get_case(record["case_external_id"])
+    case = get_case_for_record(record)
     if not case: raise HTTPException(status_code=500)
 
     pp = case.get("patient_profile", {})
     current_ps = {}
     current_vitals = {}
+    current_visual = {}
     if is_dynamic_case(case):
         try:
             from services.triage_timeline import get_current_patient_state
             current_ps = get_current_patient_state(record, case) or {}
             current_vitals = current_ps.get("state_vitals") or {}
+            current_visual = current_ps.get("visual_state") or {}
         except Exception:
             current_ps = {}
             current_vitals = {}
+            current_visual = {}
 
     # 辅助：从 required_measurements 按 id 取值
     def _m_by_id(case, mid):
@@ -697,6 +1132,11 @@ def observe_patient(record_id: str, req: ObserveRequest,
             return None
 
     def _dynamic_appearance():
+        if current_visual:
+            from services.patient_visual_service import observable_status_text
+            visual_text = observable_status_text(current_visual)
+            if visual_text:
+                return visual_text
         return (
             current_ps.get("appearance")
             or current_ps.get("expression")
@@ -705,7 +1145,28 @@ def observe_patient(record_id: str, req: ObserveRequest,
         )
 
     def _skin_observation():
-        text = str(current_ps.get("appearance") or current_ps.get("expression") or "")
+        visual_text = "，".join([
+            str(current_visual.get("summary") or ""),
+            *[str(item) for item in (current_visual.get("observable_cues") or [])],
+        ])
+        visual_skin = current_visual.get("skin")
+        visual_sweat = current_visual.get("perspiration")
+        skin_terms = [
+            item for item in (current_visual.get("observable_cues") or [])
+            if any(word in str(item) for word in ("苍白", "发白", "发绀", "汗", "湿冷", "花斑"))
+        ]
+        if skin_terms:
+            return "，".join(dict.fromkeys(str(item) for item in skin_terms)) + "。"
+        if visual_skin in {"pale", "cyanotic"} or visual_sweat in {"mild", "marked"}:
+            return visual_text or "皮肤颜色或出汗情况较前发生变化。"
+        text = str(
+            current_ps.get("appearance")
+            or current_ps.get("expression")
+            or pp.get("appearance")
+            or pp.get("initial_appearance")
+            or pp.get("description")
+            or ""
+        )
         if any(word in text for word in ["苍白", "冷汗", "发绀", "湿冷", "花斑"]):
             return text
         return "未见明显苍白、发绀或冷汗，皮肤灌注暂未见明显异常。"
@@ -729,13 +1190,23 @@ def observe_patient(record_id: str, req: ObserveRequest,
     rr = _m_by_id(case, "respiratory_rate_bpm")
     skin = _m_by_id(case, "skin_perfusion")
     cons = _m_by_id(case, "consciousness") or _m_by_id(case, "gcs_score")
+    appearance_value = _dynamic_appearance()
+    skin_value = _skin_observation() if current_ps else (_display(skin) or _skin_observation())
+    consciousness_value = _consciousness_observation() if current_ps else (_display(cons) or _consciousness_observation())
+    skin_negative = any(term in skin_value for term in ("未见", "无明显", "没有"))
+    skin_abnormal = bool(skin and skin.get("is_abnormal")) or (
+        not skin_negative and any(word in skin_value for word in ["苍白", "冷汗", "发绀", "湿冷", "花斑"])
+    )
 
     OBS_MAP = {
         "appearance": {
             "label": "一般状态",
-            "value": _dynamic_appearance(),
-            "is_abnormal": False,
-            "source": "patient_profile.appearance",
+            "value": appearance_value,
+            "is_abnormal": bool(
+                (current_visual.get("severity") or 0) >= 2
+                or any(word in appearance_value for word in ["苍白", "冷汗", "发绀", "呼吸费力", "烦躁", "头晕"])
+            ),
+            "source": "current_patient_state.appearance" if current_ps else "patient_profile.appearance",
         },
         "breathing_effort": {
             "label": "呼吸状态",
@@ -745,14 +1216,16 @@ def observe_patient(record_id: str, req: ObserveRequest,
         },
         "skin_perfusion": {
             "label": "皮肤灌注",
-            "value": _display(skin) or _skin_observation(),
-            "is_abnormal": bool(skin and skin.get("is_abnormal")) or any(word in _skin_observation() for word in ["苍白", "冷汗", "发绀", "湿冷", "花斑"]),
+            "value": skin_value,
+            "is_abnormal": skin_abnormal,
             "source": "current_patient_state.appearance",
         },
         "consciousness": {
             "label": "意识状态",
-            "value": _display(cons) or _consciousness_observation(),
-            "is_abnormal": bool(cons and cons.get("is_abnormal")),
+            "value": consciousness_value,
+            "is_abnormal": bool(cons and cons.get("is_abnormal")) or any(
+                word in consciousness_value for word in ["嗜睡", "模糊", "烦躁", "反应迟缓", "无反应"]
+            ),
             "source": "current_patient_state.mental_status",
         },
     }
@@ -762,19 +1235,43 @@ def observe_patient(record_id: str, req: ObserveRequest,
         if obs_id in OBS_MAP:
             observations.append({"id": obs_id, **OBS_MAP[obs_id]})
 
-    # 保存完整观察详情
-    record_action(record_id, "observe_patient", {
+    # 静态/动态病例使用一致的观察证据链，并保留每个模拟时间点的快照。
+    minute = int((record.get("timeline_state") or {}).get("current_simulated_minute") or 0)
+    current_state_id = current_ps.get("patient_state_id") or current_ps.get("state_id") or ""
+    for observation in observations:
+        observation["simulation_minute"] = minute
+        observation["patient_state_id"] = current_state_id
+    payload = {
         "observation_ids": [o["id"] for o in observations],
         "observations": observations,
+        "simulation_minute": minute,
+    }
+    record.setdefault("actions", []).append({
+        "action_type": "observe_patient",
+        "payload": payload,
+        "created_at": datetime.now(timezone.utc).isoformat(),
     })
-    record = get_record(record_id, user_id=current_user.id)
-    if record:
-        existing = set(record.get("observed_items", []))
-        existing.update(o["id"] for o in observations)
-        record["observed_items"] = list(existing)
-        record["observed_details"] = observations
-        from services.triage_repository import _save_record
-        _save_record(record)
+    from services.triage_timeline import record_student_action
+    record_student_action(record, "observe_patient", payload)
+    existing = list(record.get("observed_items", []))
+    record["observed_items"] = list(dict.fromkeys([*existing, *payload["observation_ids"]]))
+    record["observed_details"] = observations
+    record.setdefault("observation_log", []).append({
+        "simulation_minute": minute,
+        "observations": observations,
+        "observed_at": datetime.now(timezone.utc).isoformat(),
+    })
+    try:
+        from services.triage_state_machine import create_state_machine
+        sm = create_state_machine(record)
+        if minute > 0 or sm.current_stage in {"WAITING", "REASSESSMENT_DUE", "DETERIORATED", "REASSESSMENT"}:
+            sm.transition("first_look")
+        else:
+            sm.transition("first_look")
+    except Exception:
+        pass
+    from services.triage_repository import _save_record
+    _save_record(record)
 
     return {"observations": observations}
 
@@ -786,9 +1283,19 @@ def get_training_state(record_id: str, current_user: User = Depends(get_current_
     if not record:
         raise HTTPException(status_code=404, detail="训练记录不存在")
 
-    case = get_case(record.get("case_external_id", ""))
+    case = get_case_for_record(record)
     state_machine = case.get("dialogue_state_machine", {}) if case else {}
     all_slots = state_machine.get("slots", [])
+
+    if record.get("mode") in ASSESSMENT_MODES:
+        return {
+            "record_id": record["id"],
+            "measured_items": record.get("measured_vitals", []),
+            "observed_items": record.get("observed_items", []),
+            "observed_details": record.get("observed_details", []),
+            "current_variant_id": record.get("variant_id", "default"),
+            "status": record.get("status"),
+        }
 
     return {
         "record_id": record["id"],
@@ -840,7 +1347,7 @@ def get_rule_result(record_id: str, current_user: User = Depends(get_current_use
     rule_result = score_detail.get("rule_result")
     if not rule_result:
         # 重新计算
-        case = get_case(record.get("case_external_id", ""))
+        case = get_case_for_record(record)
         if case:
             try:
                 result = rule_evaluate(case, record)
@@ -861,7 +1368,7 @@ def recompute_rules(record_id: str, current_user: User = Depends(get_current_use
     if not record:
         raise HTTPException(status_code=404, detail="训练记录不存在")
 
-    case = get_case(record.get("case_external_id", ""))
+    case = get_case_for_record(record)
     if not case:
         raise HTTPException(status_code=500, detail="病例数据丢失")
 
@@ -887,7 +1394,7 @@ def get_timeline(record_id: str, current_user: User = Depends(get_current_user))
     if not record:
         raise HTTPException(status_code=404, detail="训练记录不存在")
     state = record.get("timeline_state", {})
-    case = get_case(record.get("case_external_id", ""))
+    case = get_case_for_record(record)
     mode = record.get("mode", "practice")
     # 获取当前 patient_state 的前端展示信息
     from services.triage_timeline import (
@@ -923,10 +1430,11 @@ def advance_timeline(record_id: str, req: dict, current_user: User = Depends(get
         raise HTTPException(status_code=404, detail="训练记录不存在")
 
     minutes = req.get("minutes", 5)
-    case = get_case(record.get("case_external_id", ""))
+    case = get_case_for_record(record)
     from services.triage_timeline import (
         get_due_events,
         get_current_patient_state,
+        persist_state_update,
         record_student_action,
         normalize_stage_value,
         sanitize_timeline_events_for_mode,
@@ -951,9 +1459,6 @@ def advance_timeline(record_id: str, req: dict, current_user: User = Depends(get
     except Exception:
         pass
 
-    from services.triage_repository import _save_record
-    _save_record(record)
-
     state = record.get("timeline_state", {})
     raw_patient_state = get_current_patient_state(record, case) if case else {}
     patient_state = sanitize_patient_state_for_mode(raw_patient_state, mode)
@@ -963,13 +1468,18 @@ def advance_timeline(record_id: str, req: dict, current_user: User = Depends(get
     state_update = {
         "type": "patient_state_snapshot",
         "minute": current_minute,
+        "simulation_minute": current_minute,
         "title": f"模拟第{current_minute}分钟患者状态",
         "state_name": patient_state.get("state_name", ""),
         "appearance": patient_state.get("appearance", ""),
         "expression": patient_state.get("expression", ""),
+        "visual_state": patient_state.get("visual_state", {}),
         "reassessment_due": patient_state.get("reassessment_due", False),
         "deteriorated": patient_state.get("deteriorated", False),
     }
+    state_update = persist_state_update(record, state_update, "timeline_advance")
+    from services.triage_repository import _save_record
+    _save_record(record)
     return {
         "current_minute": current_minute,
         "current_stage": normalize_stage_value(state.get("current_stage", "ARRIVAL"), "ARRIVAL"),
@@ -1001,12 +1511,14 @@ def get_follow_up_decision_options(record_id: str, current_user: User = Depends(
 
 
 @router.post("/training/{record_id}/follow-up-decision")
+@router.post("/training/{record_id}/follow-up-decision/")
+@router.post("/training/{record_id}/follow-up-decision/record")
 def submit_follow_up_decision(record_id: str, req: dict, current_user: User = Depends(get_current_user)):
     """Record the student's active waiting/reassessment/upgrade decision."""
     record = get_record(record_id, user_id=current_user.id)
     if not record:
         raise HTTPException(status_code=404, detail="训练记录不存在")
-    case = get_case(record.get("case_external_id", ""))
+    case = get_case_for_record(record)
     if not case:
         raise HTTPException(status_code=500, detail="病例数据丢失")
 
@@ -1015,7 +1527,28 @@ def submit_follow_up_decision(record_id: str, req: dict, current_user: User = De
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
 
+    selected_option = str((result.get("decision") or {}).get("selected_option") or "")
+    if selected_option.startswith("reassess_") or selected_option == "observe_waiting":
+        state = record.setdefault("timeline_state", {})
+        state["reassessment_completed"] = False
+        state["reassessment_on_time"] = None
+        state["reassessment_overdue"] = False
+        try:
+            from services.triage_state_machine import create_state_machine
+            create_state_machine(record).transition("advance_time")
+        except Exception:
+            pass
+    elif selected_option == "upgrade_notify_doctor":
+        try:
+            from services.triage_state_machine import create_state_machine
+            sm = create_state_machine(record)
+            sm.transition("notify_doctor")
+            sm.add_doctor_notification()
+        except Exception:
+            pass
+
     state_update = None
+    monitor_snapshot = None
     visible_events = []
     mode = record.get("mode", "practice")
     if should_advance_after_decision(result):
@@ -1023,36 +1556,61 @@ def submit_follow_up_decision(record_id: str, req: dict, current_user: User = De
             get_due_events,
             get_current_patient_state,
             normalize_stage_value,
+            persist_state_update,
             sanitize_timeline_events_for_mode,
             sanitize_patient_state_for_mode,
         )
         state = record.get("timeline_state", {})
         current_minute = int(state.get("current_simulated_minute") or 0)
-        selected_time = result["decision"].get("selected_time")
+        selected_interval = result["decision"].get("selected_interval_minutes")
+        scheduled_minute = result["decision"].get("scheduled_reassessment_minute")
         next_event_minutes = [
             int(ev.get("scheduled_minute") or 0)
             for ev in state.get("timeline_events", [])
             if not ev.get("triggered") and int(ev.get("scheduled_minute") or 0) > current_minute
         ]
-        target_minute = selected_time or min(next_event_minutes, default=result["policy"].get("recommended_reassessment_time", 30))
+        if scheduled_minute is not None:
+            target_minute = int(scheduled_minute)
+        elif selected_interval is not None:
+            target_minute = current_minute + int(selected_interval)
+        else:
+            target_minute = min(
+                next_event_minutes,
+                default=current_minute + int(result["policy"].get("recommended_reassessment_time", 30)),
+            )
         advance_by = max(0, int(target_minute) - current_minute)
         if advance_by <= 0 and next_event_minutes:
             advance_by = min(next_event_minutes) - current_minute
         events = get_due_events(record, advance_by, case) if advance_by > 0 else []
+        try:
+            from services.triage_state_machine import create_state_machine
+            sm = create_state_machine(record)
+            timeline_state = record.get("timeline_state") or {}
+            if timeline_state.get("deteriorated"):
+                sm.mark_deteriorated()
+            elif timeline_state.get("reassessment_due"):
+                sm.mark_reassessment_due()
+            else:
+                sm.transition("advance_time")
+        except Exception:
+            pass
         raw_patient_state = get_current_patient_state(record, case)
         patient_state = sanitize_patient_state_for_mode(raw_patient_state, mode)
         current_minute = (record.get("timeline_state") or {}).get("current_simulated_minute", 0)
         state_update = {
             "type": "patient_state_snapshot",
             "minute": current_minute,
-            "title": "候诊观察后患者状态",
+            "simulation_minute": current_minute,
+            "title": f"模拟第{current_minute}分钟患者状态",
             "state_name": patient_state.get("state_name", ""),
             "appearance": patient_state.get("appearance", ""),
             "expression": patient_state.get("expression", ""),
+            "visual_state": patient_state.get("visual_state", {}),
             "reassessment_due": patient_state.get("reassessment_due", False),
             "deteriorated": patient_state.get("deteriorated", False),
             "current_stage": normalize_stage_value((record.get("timeline_state") or {}).get("current_stage", "WAITING"), "WAITING"),
         }
+        state_update = persist_state_update(record, state_update, "follow_up_decision")
         visible_events = sanitize_timeline_events_for_mode(events, mode, current_minute)
         record.setdefault("student_actions", []).append({
             "action_id": f"action-{len(record.get('student_actions') or []) + 1}",
@@ -1064,6 +1622,22 @@ def submit_follow_up_decision(record_id: str, req: dict, current_user: User = De
         })
         record.setdefault("timeline_state", {})["awaiting_follow_up_decision"] = True
 
+        from services.vital_sign_service import get_continuous_monitor_measurements
+        monitor_measurements = get_continuous_monitor_measurements(record, case)
+        if monitor_measurements:
+            monitor_snapshot = {
+                "simulation_minute": int(current_minute or 0),
+                "measurements": monitor_measurements,
+                "source": "continuous_monitoring",
+                "captured_at": datetime.now(timezone.utc).isoformat(),
+            }
+            monitor_log = record.setdefault("continuous_monitor_log", [])
+            monitor_log[:] = [
+                item for item in monitor_log
+                if int(item.get("simulation_minute") or 0) != int(current_minute or 0)
+            ]
+            monitor_log.append(monitor_snapshot)
+
     from services.triage_repository import _save_record
     _save_record(record)
 
@@ -1071,6 +1645,7 @@ def submit_follow_up_decision(record_id: str, req: dict, current_user: User = De
         "decision": result["decision"],
         "state_update": state_update,
         "visible_events": visible_events,
+        "monitor_snapshot": monitor_snapshot,
         "show_decision_panel": bool((record.get("timeline_state") or {}).get("awaiting_follow_up_decision", False)),
     }
     if mode in ("exam", "osce"):
@@ -1093,7 +1668,7 @@ def reassess_patient(record_id: str, req: dict, current_user: User = Depends(get
 
     from services.triage_reassessment import create_reassessment, evaluate_reassessment
     from services.triage_timeline import record_triage_decision, record_student_action
-    case = get_case(record.get("case_external_id", ""))
+    case = get_case_for_record(record)
     ra = create_reassessment(record, req, case)
     ev = evaluate_reassessment(record, ra["id"])
 
@@ -1140,7 +1715,7 @@ def get_current_state(record_id: str, current_user: User = Depends(get_current_u
     record = get_record(record_id, user_id=current_user.id)
     if not record:
         raise HTTPException(status_code=404, detail="训练记录不存在")
-    case = get_case(record.get("case_external_id", ""))
+    case = get_case_for_record(record)
     from services.triage_timeline import get_current_patient_state, sanitize_patient_state_for_mode
     raw_ps = get_current_patient_state(record, case)
     return sanitize_patient_state_for_mode(raw_ps, record.get("mode", "practice"))
@@ -1191,10 +1766,30 @@ def record_initial_decision(record_id: str, req: dict, current_user: User = Depe
     from services.triage_timeline import record_triage_decision, record_student_action
     record = record_triage_decision(record, "initial", req.get("level", ""),
                                      area=req.get("zone", ""),
-                                     reassessment_minutes=req.get("reassessment_minutes", 30),
+                                     reassessment_minutes=req.get("reassessment_minutes"),
                                      notify_doctor=req.get("notify_doctor", False),
-                                     reason=req.get("reason", ""))
+                                     reason=req.get("reason", ""),
+                                     disposition=req.get("disposition") or [],
+                                     note=req.get("note", ""))
     record_student_action(record, "initial_triage", req)
+    disposition = [str(item) for item in (req.get("disposition") or [])]
+    record.setdefault("timeline_state", {})["continuous_monitoring_active"] = any(
+        item in {"心电监护", "持续监测"} for item in disposition
+    )
+    note = str(req.get("note") or "").strip()
+    if note:
+        record.setdefault("notes", []).append({
+            "content": note,
+            "simulation_minute": int((record.get("timeline_state") or {}).get("current_simulated_minute") or 0),
+            "phase": "initial_triage",
+            "created_at": datetime.now(timezone.utc).isoformat(),
+        })
+        record_student_action(record, "record_note", {"content": note, "phase": "initial_triage"})
+    if req.get("disposition"):
+        record_student_action(record, "record_disposition", {
+            "disposition": req.get("disposition") or [],
+            "phase": "initial_triage",
+        })
     # P0-2: 状态机 — initial_triage → WAITING
     try:
         from services.triage_state_machine import create_state_machine
@@ -1203,6 +1798,7 @@ def record_initial_decision(record_id: str, req: dict, current_user: User = Depe
         sm.transition("wait")
     except Exception:
         pass
+    # Initial triage is the boundary into waiting/follow-up management.
     record.setdefault("timeline_state", {})["awaiting_follow_up_decision"] = True
     from services.triage_repository import _save_record
     _save_record(record)
@@ -1267,9 +1863,9 @@ def save_notes(record_id: str, req: dict, current_user: User = Depends(get_curre
 
 @router.get("/stats/overview")
 def stats_overview(current_user: User = Depends(get_current_user)):
-    """总览统计看板（仅教师）"""
-    if current_user.role != "teacher":
-        raise HTTPException(status_code=403, detail="仅教师可查看全局统计")
+    """总览统计看板（教师端角色均可查看）"""
+    if current_user.role not in MANAGEMENT_ROLES:
+        raise HTTPException(status_code=403, detail="仅教师端角色可查看全局统计")
     return get_overview()
 
 
@@ -1283,9 +1879,9 @@ def stats_student(user_id: int, current_user: User = Depends(get_current_user)):
 
 @router.get("/stats/error-types")
 def stats_error_types(current_user: User = Depends(get_current_user)):
-    """错误类型分析（仅教师）"""
-    if current_user.role != "teacher":
-        raise HTTPException(status_code=403, detail="仅教师可查看错误类型分析")
+    """错误类型分析（教师端角色均可查看）"""
+    if current_user.role not in MANAGEMENT_ROLES:
+        raise HTTPException(status_code=403, detail="仅教师端角色可查看错误类型分析")
     overview = get_overview()
     return {"error_types": overview.get("error_types", [])}
 
@@ -1343,10 +1939,7 @@ def submit_teacher_review(record_id: str, req: dict, current_user: User = Depend
 @router.get("/export/record/{record_id}")
 def export_record(record_id: str, current_user: User = Depends(get_current_user)):
     """导出单个训练报告"""
-    record = get_record(record_id, user_id=None if current_user.role in ("teacher", "reviewer", "admin") else current_user.id)
-    if not record:
-        raise HTTPException(status_code=404, detail="记录不存在")
-    return record
+    return _get_record_for_single_export(record_id, current_user)
 
 
 @router.get("/export/all")
@@ -1419,6 +2012,8 @@ class ReviewCreate(BaseModel):
 
 @router.get("/cohorts")
 def get_cohorts(current_user: User = Depends(get_current_user)):
+    if current_user.role == "reviewer":
+        raise HTTPException(status_code=403, detail="审核员不能查看班级数据")
     cohorts = list_cohorts()
     if current_user.role == "student":
         cohorts = [c for c in cohorts if any(int(m.get("user_id", -1)) == int(current_user.id) for m in c.get("members", []))]
@@ -1490,7 +2085,9 @@ def list_users(role: Optional[str] = None, current_user: User = Depends(get_curr
 
 @router.get("/tasks")
 def get_tasks(current_user: User = Depends(get_current_user)):
-    tasks = list_tasks() if current_user.role in ("teacher", "reviewer", "admin") else list_tasks_for_user(current_user.id)
+    if current_user.role == "reviewer":
+        raise HTTPException(status_code=403, detail="审核员不能查看教学任务")
+    tasks = list_tasks() if current_user.role in ("teacher", "admin") else list_tasks_for_user(current_user.id)
     summaries = compute_task_summaries(tasks)
     for task in tasks:
         summary = summaries.get(task.get("id"))
@@ -1514,7 +2111,7 @@ def add_task(req: TaskCreate, current_user: User = Depends(get_current_user)):
     return create_task(title, req.cohort_id, req.mode, req.case_external_ids, current_user.id,
                        description=req.description,
                        time_limit_minutes=req.time_limit_minutes, allow_hints=req.allow_hints and req.mode == "practice",
-                       allow_retry=req.allow_retry and req.mode != "exam", show_feedback_immediately=req.show_feedback_immediately and req.mode == "practice",
+                       allow_retry=req.allow_retry and req.mode not in ASSESSMENT_MODES, show_feedback_immediately=req.show_feedback_immediately and req.mode == "practice",
                        show_standard_answer=req.show_standard_answer and req.mode == "practice",
                        randomize_case_order=req.randomize_case_order, attempt_limit=req.attempt_limit,
                        pass_score=req.pass_score, start_time=req.start_time, end_time=req.end_time)
@@ -1573,8 +2170,10 @@ def get_task_attempts(task_id: str, current_user: User = Depends(get_current_use
 
 @router.get("/attempts")
 def get_attempts(current_user: User = Depends(get_current_user)):
-    if current_user.role in ("teacher", "reviewer", "admin"):
+    if current_user.role in ("teacher", "admin"):
         return {"items": list_attempts()}
+    if current_user.role == "reviewer":
+        raise HTTPException(status_code=403, detail="审核员不能查看学员尝试记录")
     return {"items": list_attempts(student_id=current_user.id)}
 
 
@@ -1603,6 +2202,8 @@ def stats_task(task_id: str, current_user: User = Depends(get_current_user)):
 
 @router.get("/stats/case-quality")
 def stats_case_quality(current_user: User = Depends(get_current_user)):
+    if current_user.role not in MANAGEMENT_ROLES:
+        raise HTTPException(status_code=403, detail="仅教师端角色可查看病例质量统计")
     from services.triage_repository import list_records
     records = list_records(user_id=None)
     by_case = {}
@@ -1629,6 +2230,8 @@ def stats_class_dashboard(cohort_id: str, current_user: User = Depends(get_curre
 
 @router.get("/cases/{case_id}/versions")
 def get_case_versions(case_id: str, current_user: User = Depends(get_current_user)):
+    if current_user.role not in MANAGEMENT_ROLES:
+        raise HTTPException(status_code=403, detail="仅教师/审核员可查看病例版本")
     return {"items": list_case_versions(case_id)}
 
 @router.post("/cases/{case_id}/versions")
@@ -1639,10 +2242,8 @@ def add_case_version(case_id: str, req: dict, current_user: User = Depends(get_c
 @router.get("/export/record/{record_id}/html")
 def export_record_html(record_id: str, current_user: User = Depends(get_current_user)):
     """导出训练报告为可打印HTML"""
-    record = get_record(record_id, user_id=None if current_user.role in ("teacher", "reviewer", "admin") else current_user.id)
-    if not record: raise HTTPException(status_code=404, detail="记录不存在")
     from fastapi.responses import HTMLResponse
-    report = _ensure_record_score_explanations(record)
+    report = _get_record_for_single_export(record_id, current_user)
     return HTMLResponse(
         content=build_html_report(report),
         headers={
@@ -1654,11 +2255,8 @@ def export_record_html(record_id: str, current_user: User = Depends(get_current_
 @router.get("/export/record/{record_id}/pdf")
 def export_record_pdf(record_id: str, current_user: User = Depends(get_current_user)):
     """打开单份成绩报告的打印页，浏览器可另存为 PDF。"""
-    record = get_record(record_id, user_id=None if current_user.role in ("teacher", "reviewer", "admin") else current_user.id)
-    if not record:
-        raise HTTPException(status_code=404, detail="记录不存在")
     from fastapi.responses import HTMLResponse
-    report = _ensure_record_score_explanations(record)
+    report = _get_record_for_single_export(record_id, current_user)
     return HTMLResponse(
         content=build_full_html_report(report, auto_print=True),
         headers={
@@ -1670,7 +2268,7 @@ def export_record_pdf(record_id: str, current_user: User = Depends(get_current_u
 
 
 def _export_records_pdf_response(record_ids: List[str], current_user: User):
-    if current_user.role not in ("teacher", "reviewer", "admin"):
+    if current_user.role not in ("teacher", "admin"):
         raise HTTPException(status_code=403, detail="仅教师可批量导出成绩报告")
     ids = [str(item).strip() for item in (record_ids or []) if str(item).strip()]
     if not ids:
@@ -1703,11 +2301,8 @@ def _export_records_pdf_response(record_ids: List[str], current_user: User):
 @router.get("/export/full-report/{record_id}.html")
 def export_full_record_report(record_id: str, current_user: User = Depends(get_current_user)):
     """导出单份完整训练报告打印页，包含报告详情页全部核心小节。"""
-    record = get_record(record_id, user_id=None if current_user.role in ("teacher", "reviewer", "admin") else current_user.id)
-    if not record:
-        raise HTTPException(status_code=404, detail="记录不存在")
     from fastapi.responses import HTMLResponse
-    report = _ensure_record_score_explanations(record)
+    report = _get_record_for_single_export(record_id, current_user)
     return HTMLResponse(
         content=build_full_html_report(report, auto_print=True),
         headers={
@@ -1721,7 +2316,7 @@ def export_full_record_report(record_id: str, current_user: User = Depends(get_c
 @router.post("/export/full-reports.html")
 def export_full_record_reports(req: BulkDeleteRequest, current_user: User = Depends(get_current_user)):
     """批量导出完整训练报告打印页。"""
-    if current_user.role not in ("teacher", "reviewer", "admin"):
+    if current_user.role not in ("teacher", "admin"):
         raise HTTPException(status_code=403, detail="仅教师可批量导出成绩报告")
     ids = [str(item).strip() for item in (req.ids or []) if str(item).strip()]
     if not ids:
@@ -1763,6 +2358,8 @@ def export_records_pdf_post(req: BulkDeleteRequest, current_user: User = Depends
 @router.get("/stats/rubric-items")
 def stats_rubric_items(current_user: User = Depends(get_current_user)):
     """评分维度统计"""
+    if current_user.role not in MANAGEMENT_ROLES:
+        raise HTTPException(status_code=403, detail="仅教师端角色可查看评分维度统计")
     from services.triage_repository import list_records
     records = list_records(user_id=None)
     scored = [r for r in records if r.get("score_detail")]
@@ -1782,7 +2379,7 @@ def stats_rubric_items(current_user: User = Depends(get_current_user)):
 from services.triage_v6_services import (
     list_scenarios, get_scenario, create_scenario, add_scenario_patient,
     start_queue_record, save_queue_result,
-    generate_learning_path, get_learning_path,
+    generate_learning_path, get_learning_path, LEARNING_PATH_VERSION,
     export_research_data,
     log_safety_audit, list_safety_audits,
     log_ai_event, list_ai_events,
@@ -1793,17 +2390,19 @@ from services.triage_scoring_v6 import score_triage_v6
 
 @router.get("/scenarios")
 def get_scenarios(current_user: User = Depends(get_current_user)):
+    _require_roles(current_user, MANAGEMENT_ROLES, "Only management roles can view training scenarios")
     return {"items": list_scenarios()}
 
 @router.get("/scenarios/{scenario_id}")
 def get_scenario_detail(scenario_id: str, current_user: User = Depends(get_current_user)):
+    _require_roles(current_user, MANAGEMENT_ROLES, "Only management roles can view training scenarios")
     s = get_scenario(scenario_id)
     if not s: raise HTTPException(status_code=404)
     return s
 
 @router.post("/scenarios")
 def add_scenario(req: dict, current_user: User = Depends(get_current_user)):
-    if current_user.role != "teacher": raise HTTPException(status_code=403)
+    _require_roles(current_user, TEACHER_ADMIN_ROLES, "Only teachers or admins can create training scenarios")
     return create_scenario(req.get("external_id", ""), req.get("title", ""), req.get("scenario_type", "queue"),
                            req.get("difficulty", 2), req.get("description", ""))
 
@@ -1830,12 +2429,13 @@ def submit_queue(req: dict, current_user: User = Depends(get_current_user)):
 
 @router.get("/learning-path/{user_id}")
 def get_user_learning_path(user_id: int, current_user: User = Depends(get_current_user)):
-    """读取已有学习路径（只读，不生成新路径）"""
+    """读取学习路径；不存在或版本过旧时按最新胜任力证据生成。"""
     if current_user.id != user_id and current_user.role != "teacher":
         raise HTTPException(status_code=403)
     path = get_learning_path(user_id)
-    if not path:
-        raise HTTPException(status_code=404, detail="暂无学习路径，请先生成")
+    if not path or path.get("version") != LEARNING_PATH_VERSION:
+        from services.triage_stats import get_student_stats
+        path = generate_learning_path(user_id, get_student_stats(user_id))
     return path
 
 
@@ -1851,12 +2451,13 @@ def generate_user_learning_path(user_id: int, current_user: User = Depends(get_c
 
 @router.get("/research/export")
 def research_export(current_user: User = Depends(get_current_user)):
-    if current_user.role != "teacher": raise HTTPException(status_code=403)
+    _require_roles(current_user, TEACHER_ADMIN_ROLES, "Only teachers or admins can export research datasets")
     data = export_research_data(deidentify=True)
     return {"items": data, "total": len(data), "disclaimer": "数据已脱敏，仅用于教学研究"}
 
 @router.get("/research/dataset-schema")
 def research_schema(current_user: User = Depends(get_current_user)):
+    _require_roles(current_user, TEACHER_ADMIN_ROLES, "Only teachers or admins can view research dataset schema")
     return {"fields": ["user_anon_id", "case_category", "standard_level", "student_level", "total_score",
                        "pass_status", "severe_error", "disclosed_count", "measured_count",
                        "reassessment_count", "teacher_review_score"],
@@ -1864,46 +2465,35 @@ def research_schema(current_user: User = Depends(get_current_user)):
 
 @router.get("/safety/audits")
 def get_safety_audits(current_user: User = Depends(get_current_user)):
-    if current_user.role != "teacher": raise HTTPException(status_code=403)
+    _require_roles(current_user, MANAGEMENT_ROLES, "Only management roles can view safety audits")
     return {"items": list_safety_audits()}
 
 @router.post("/safety/audits")
 def add_safety_audit(req: dict, current_user: User = Depends(get_current_user)):
-    if current_user.role != "teacher": raise HTTPException(status_code=403)
+    _require_roles(current_user, MANAGEMENT_ROLES, "Only management roles can write safety audits")
     return log_safety_audit(req.get("audit_type", ""), req.get("target_id", ""),
                             req.get("result", ""), req.get("findings", {}))
 
 @router.get("/ai-events")
 def get_ai_events(record_id: Optional[str] = None, current_user: User = Depends(get_current_user)):
     """AI事件日志（仅教师）"""
-    if current_user.role != "teacher":
-        raise HTTPException(status_code=403, detail="仅教师可查看AI事件日志")
+    _require_roles(current_user, MANAGEMENT_ROLES, "Only management roles can view AI event logs")
     return {"items": list_ai_events(record_id)}
 
 @router.post("/ai-events")
 def add_ai_event(req: dict, current_user: User = Depends(get_current_user)):
-    """记录 AI 事件（需校验 record 归属或教师权限）"""
+    """记录 AI 事件（仅管理端可信审计入口，禁止学员伪造）"""
+    _require_roles(current_user, MANAGEMENT_ROLES, "Only management roles can write AI event logs")
     record_id = req.get("record_id", "")
-    if record_id:
-        record = get_record(record_id, user_id=current_user.id)
-        if not record and current_user.role != "teacher":
-            raise HTTPException(status_code=403, detail="无权为此训练记录写入 AI 事件")
-    elif current_user.role != "teacher":
-        raise HTTPException(status_code=403, detail="仅教师可写入全局 AI 事件")
     return log_ai_event(record_id, req.get("purpose", ""), req.get("model", ""),
                         req.get("prompt_version", ""), req.get("input_summary", ""), req.get("output", ""))
 
 # ── V6 语音/组织/校准 ──
 @router.post("/voice-events")
 def add_voice_event(req: dict, current_user: User = Depends(get_current_user)):
-    """记录语音事件（需校验 record 归属或教师权限）"""
+    """记录语音事件（仅管理端可信审计入口，禁止学员伪造）"""
+    _require_roles(current_user, MANAGEMENT_ROLES, "Only management roles can write voice event logs")
     record_id = req.get("record_id", "")
-    if record_id:
-        record = get_record(record_id, user_id=current_user.id)
-        if not record and current_user.role != "teacher":
-            raise HTTPException(status_code=403, detail="无权为此训练记录写入语音事件")
-    elif current_user.role != "teacher":
-        raise HTTPException(status_code=403, detail="仅教师可写入全局语音事件")
     return log_voice_event(record_id, req.get("transcript", ""),
                            req.get("confidence"), req.get("corrected_transcript"))
 

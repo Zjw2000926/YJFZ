@@ -10,7 +10,7 @@ os.environ["TRIAGE_USE_LLM"] = "false"
 from main import app
 from services.case_validator import validate_case
 from services.triage_patient_dialogue import generate_triage_patient_reply
-from services.triage_repository import get_case
+from services.triage_repository import get_case, get_record
 
 
 L2 = "\u2161\u7ea7"
@@ -59,6 +59,8 @@ def _run(coro):
 def _patch_patient_llm(monkeypatch):
     async def fake_call_llm(messages, **kwargs):
         prompt = messages[-1]["content"]
+        if "高血压" in prompt and "心脏病" in prompt:
+            return "我有高血压好几年了，平时吃降压药；心脏病以前没有专门查过。"
         if "\u5934\u6655" in prompt or "\u5750\u5f97\u4f4f" in prompt:
             return "\u6211\u73b0\u5728\u5934\u6655\uff0c\u75bc\u5f97\u5750\u4e0d\u4f4f\uff0c\u8eab\u4e0a\u8fd8\u6709\u70b9\u5192\u51b7\u6c57\u3002"
         if "\u80f8" in prompt or "\u642c" in prompt:
@@ -66,6 +68,84 @@ def _patch_patient_llm(monkeypatch):
         return "\u55ef\uff0c\u6211\u73b0\u5728\u5c31\u662f\u8fd9\u91cc\u4e0d\u592a\u8212\u670d\uff0c\u6709\u70b9\u62c5\u5fc3\u3002"
 
     monkeypatch.setattr("services.triage_patient_dialogue.call_llm", fake_call_llm)
+
+
+def test_message_route_persists_dialogue_turn_only_after_required_llm_success(client, headers, monkeypatch):
+    _patch_patient_llm(monkeypatch)
+    record_id = _start(client, headers, "TRIAGE-DYN-RLQ-001")
+
+    response = client.post(
+        f"/api/triage/training/{record_id}/message",
+        json={"content": "你现在哪里不舒服？"},
+        headers=headers,
+    )
+
+    assert response.status_code == 200, response.text
+    data = response.json()
+    assert data["llm_called"] is True
+    assert data["reply_mode"].endswith("_llm_api")
+
+    record = get_record(record_id)
+    assert record is not None
+    messages = record.get("messages", [])
+    assert messages[-2]["role"] == "student"
+    assert messages[-2]["content"] == "你现在哪里不舒服？"
+    assert messages[-1]["role"] == "patient"
+    assert messages[-1]["content"] == data["reply"]
+
+
+def test_message_route_does_not_persist_half_turn_when_required_llm_fails(client, headers, monkeypatch):
+    async def failing_call_llm(messages, **kwargs):
+        raise RuntimeError("simulated llm outage")
+
+    monkeypatch.setattr("services.triage_patient_dialogue.call_llm", failing_call_llm)
+    record_id = _start(client, headers, "TRIAGE-DYN-RLQ-001")
+    before_messages = list((get_record(record_id) or {}).get("messages", []))
+
+    response = client.post(
+        f"/api/triage/training/{record_id}/message",
+        json={"content": "什么原因引起你疼的？"},
+        headers=headers,
+    )
+
+    assert response.status_code == 503
+    detail = response.json()["detail"]
+    assert detail["code"] == "TRIAGE_PATIENT_LLM_UNAVAILABLE"
+    assert detail["message"] == "虚拟患者暂时无法回应，问题未记录，请稍后重试。"
+    assert detail["retryable"] is True
+    assert "simulated llm outage" not in str(detail)
+    after_messages = (get_record(record_id) or {}).get("messages", [])
+    assert after_messages == before_messages
+
+
+def test_message_route_uses_single_required_llm_call_when_inline_llm_enabled(client, headers, monkeypatch):
+    calls = {"final": 0, "inline": 0}
+
+    async def final_call_llm(messages, **kwargs):
+        calls["final"] += 1
+        assert kwargs.get("purpose") == "triage_patient_required"
+        return "嗯，就是今天开始疼的，具体时间我说不太准，但越来越难受。"
+
+    async def inline_call_llm(messages, **kwargs):
+        calls["inline"] += 1
+        return "这句不应该由草稿层生成。"
+
+    monkeypatch.setenv("TRIAGE_USE_LLM", "true")
+    monkeypatch.setattr("services.triage_patient_dialogue.call_llm", final_call_llm)
+    monkeypatch.setattr("services.triage_llm_patient.call_llm", inline_call_llm)
+    record_id = _start(client, headers, "TRIAGE-DYN-RLQ-001")
+
+    response = client.post(
+        f"/api/triage/training/{record_id}/message",
+        json={"content": "什么时候开始疼的？"},
+        headers=headers,
+    )
+
+    assert response.status_code == 200, response.text
+    data = response.json()
+    assert data["llm_called"] is True
+    assert data["reply_mode"].endswith("_llm_api")
+    assert calls == {"final": 1, "inline": 0}
 
 
 def test_patient_dialogue_naturalizes_subjective_and_trigger_questions():
@@ -94,7 +174,7 @@ def test_patient_dialogue_naturalizes_subjective_and_trigger_questions():
             assert result["content"].strip()
             assert not any(term in result["content"] for term in banned), result
         assert replies[1]["reply_mode"] == "trigger_policy"
-        assert replies[0]["reply_mode"] in {"subjective_policy", "slot_rule", "slot_llm"}
+        assert replies[0]["reply_mode"] in {"current_state_policy", "subjective_policy", "slot_rule", "slot_llm"}
 
     _run(_case())
 
@@ -181,7 +261,12 @@ def test_reassessment_completeness_uses_actual_measurement_log(client, headers):
 
     response = client.post(
         f"/api/triage/training/{record_id}/reassess",
-        json={"selected_level": L2, "selected_zone": RED, "notify_doctor": True},
+        json={
+            "selected_level": L2,
+            "selected_zone": RED,
+            "notify_doctor": True,
+            "symptom_change_questioned": True,
+        },
         headers=headers,
     )
     assert response.status_code == 200, response.text
@@ -267,6 +352,29 @@ def test_current_state_question_after_t30_uses_dynamic_patient_state(client, hea
     assert data["llm_called"] is True
     assert not any(term in reply for term in banned), reply
     assert any(term in reply for term in expected_terms), reply
+
+
+def test_now_are_you_ok_at_t15_never_returns_t0_exertion_template(client, headers, monkeypatch):
+    _patch_patient_llm(monkeypatch)
+    record_id = _start(client, headers, "TRIAGE-002")
+    advance = client.post(
+        f"/api/triage/training/{record_id}/timeline/advance",
+        json={"minutes": 15},
+        headers=headers,
+    )
+    assert advance.status_code == 200, advance.text
+
+    response = client.post(
+        f"/api/triage/training/{record_id}/message",
+        json={"content": "现在还好吗"},
+        headers=headers,
+    )
+    assert response.status_code == 200, response.text
+    data = response.json()
+    assert data["reply_mode"] == "current_state_policy_llm_api"
+    assert data["llm_called"] is True
+    assert any(term in data["reply"] for term in ["头晕", "苍白", "冷汗", "难受"]), data
+    assert not any(term in data["reply"] for term in ["上楼", "用点力", "使劲", "坐下来能缓"]), data
 
 
 def test_stroke_dynamic_report_recognizes_non_deterioration_named_worsening_event(client, headers):

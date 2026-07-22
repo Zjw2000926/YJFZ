@@ -55,7 +55,7 @@
         "发热时间",
         "和最高体"
       ],
-      "answer": "患儿说“身上痒”；母亲说“发烧，身上出了疹子。”"
+      "answer": "昨天开始烧的，一天了，在家量到三十八度多。"
     },
     {
       "id": "q_002",
@@ -66,7 +66,7 @@
         "部位",
         "是否扩散"
       ],
-      "answer": "患儿说“身上痒”；母亲说“发烧，身上出了疹子。”"
+      "answer": "疹子今天从肚子背上先起的，现在胳膊上也见了几个。"
     },
     {
       "id": "q_003",
@@ -77,7 +77,7 @@
         "是否瘀点",
         "紫癜"
       ],
-      "answer": "患儿说“身上痒”；母亲说“发烧，身上出了疹子。”"
+      "answer": "用手指按上去疹子会退色变白，松开又出来，不像淤血点。"
     },
     {
       "id": "q_004",
@@ -89,7 +89,7 @@
         "哭声弱",
         "颈项强直"
       ],
-      "answer": "患儿说“身上痒”；母亲说“发烧，身上出了疹子。”"
+      "answer": "精神还行，能自己走能说话，就是有点蔫；能吃能喝，没吐，脖子也没喊疼。"
     },
     {
       "id": "q_005",
@@ -100,7 +100,7 @@
         "腹泻",
         "口腔皮疹"
       ],
-      "answer": "患儿说“身上痒”；母亲说“发烧，身上出了疹子。”"
+      "answer": "不咳嗽也不流鼻涕，没拉肚子，嘴巴里也没见疹子。"
     },
     {
       "id": "q_006",
@@ -110,7 +110,7 @@
         "接触史和",
         "聚集性发"
       ],
-      "answer": "患儿说“身上痒”；母亲说“发烧，身上出了疹子。”"
+      "answer": "疫苗都按时打的，幼儿园最近没听说别的孩子这样。"
     },
     {
       "id": "q_007",
@@ -120,7 +120,7 @@
         "尿量和肢",
         "端是否发"
       ],
-      "answer": "患儿说“身上痒”；母亲说“发烧，身上出了疹子。”"
+      "answer": "水还喝得进，就是今天尿比平时少了些，手脚摸着不凉。"
     },
     {
       "id": "chief_complaint",
@@ -438,7 +438,7 @@
           "ask_onset_time"
         ],
         "answer_facts": [
-          "刚才开始的，大概十来分钟。"
+          "昨天开始烧的，一天了，在家量到三十八度多。"
         ],
         "is_required": true,
         "score_tags": [
@@ -453,7 +453,7 @@
           "ask_onset_time"
         ],
         "answer_facts": [
-          "刚才开始的，大概十来分钟。"
+          "疹子今天从肚子背上先起的，现在胳膊上也见了几个。"
         ],
         "is_required": true,
         "score_tags": [
@@ -468,7 +468,7 @@
           "ask_chief_complaint"
         ],
         "answer_facts": [
-          "按压和活动时更痛，安静不动稍好。"
+          "用手指按上去疹子会退色变白，松开又出来，不像淤血点。"
         ],
         "is_required": true,
         "score_tags": [
@@ -483,7 +483,7 @@
           "ask_consciousness"
         ],
         "answer_facts": [
-          "这个我说不太清楚。"
+          "精神还行，能自己走能说话，就是有点蔫；能吃能喝，没吐，脖子也没喊疼。"
         ],
         "is_required": true,
         "score_tags": [
@@ -498,7 +498,7 @@
           "ask_chief_complaint"
         ],
         "answer_facts": [
-          "这个我说不太清楚。"
+          "不咳嗽也不流鼻涕，没拉肚子，嘴巴里也没见疹子。"
         ],
         "is_required": true,
         "score_tags": [
@@ -513,7 +513,7 @@
           "ask_vaccination"
         ],
         "answer_facts": [
-          "这个我说不太清楚。"
+          "疫苗都按时打的，幼儿园最近没听说别的孩子这样。"
         ],
         "is_required": true,
         "score_tags": [
@@ -528,7 +528,7 @@
           "ask_chief_complaint"
         ],
         "answer_facts": [
-          "这个我说不太清楚。"
+          "水还喝得进，就是今天尿比平时少了些，手脚摸着不凉。"
         ],
         "is_required": true,
         "score_tags": [
@@ -1031,9 +1031,6 @@
       "紫癜样皮疹识别",
       "儿科复评",
       "感染防控分区",
-      "十二",
-      "输出限制 不写治疗处方",
-      "不写药物剂量",
       "不写成医生诊断题",
       "不让虚拟患者一开始暴露所有关键信息",
       "不省略评分细则",
@@ -1181,7 +1178,8 @@
         "scheduled_minute": 20,
         "event_description": "患儿更烦躁，体温39.2℃，皮疹增多但仍按压褪色，尿量少。",
         "visible_to_student": true,
-        "student_prompt": "请关注患者病情变化"
+        "student_prompt": "请关注患者病情变化",
+        "patient_state_id": "T20_event_1"
       },
       {
         "event_id": "event_002",
@@ -1200,7 +1198,8 @@
         "event_description": "患儿精神明显变差，四肢末端稍凉，部分皮疹呈针尖样紫红色且按压不完全褪 色，HR 148次/分，BP 86/52 mmHg",
         "visible_to_student": true,
         "student_prompt": "请关注患者病情变化",
-        "severe_error_code": "NO_REASSESS_AFTER_WORSENING"
+        "severe_error_code": "NO_REASSESS_AFTER_WORSENING",
+        "patient_state_id": "T35_event_2"
       }
     ],
     "reassessment_required_items": [

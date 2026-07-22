@@ -54,7 +54,7 @@
         "起病准确",
         "时间"
       ],
-      "answer": "“突然天旋地转，站不稳，还想吐。”"
+      "answer": "一个钟头前突然就转起来了，到现在一直没停。"
     },
     {
       "id": "q_002",
@@ -63,7 +63,7 @@
         "持续眩晕",
         "或体位诱"
       ],
-      "answer": "“突然天旋地转，站不稳，还想吐。”"
+      "answer": "躺着坐着都在转，一动更晕，不是翻身起床才犯的那种。"
     },
     {
       "id": "q_003",
@@ -72,7 +72,7 @@
         "走路偏斜",
         "共济失调"
       ],
-      "answer": "“突然天旋地转，站不稳，还想吐。”"
+      "answer": "走不了直线，身子老往一边歪，得人扶着才行。"
     },
     {
       "id": "q_004",
@@ -83,7 +83,7 @@
         "肢体无力",
         "麻木"
       ],
-      "answer": "“突然天旋地转，站不稳，还想吐。”"
+      "answer": "说话还利索，嘴没歪，手脚也有劲，没发麻。"
     },
     {
       "id": "q_005",
@@ -94,7 +94,7 @@
         "剧烈头痛",
         "反复呕吐"
       ],
-      "answer": "“突然天旋地转，站不稳，还想吐。”"
+      "answer": "看东西不重影，咽东西没问题，头不怎么疼，就是一直恶心想吐。"
     },
     {
       "id": "q_006",
@@ -115,7 +115,7 @@
         "耳鸣听力",
         "下降"
       ],
-      "answer": "“突然天旋地转，站不稳，还想吐。”"
+      "answer": "耳朵不鸣不响，听得也清楚，没觉得听力变差。"
     },
     {
       "id": "chief_complaint",
@@ -435,7 +435,7 @@
           "ask_onset_time"
         ],
         "answer_facts": [
-          "刚才开始的，大概十来分钟。"
+          "一个钟头前突然就转起来了，到现在一直没停。"
         ],
         "is_required": true,
         "score_tags": [
@@ -450,7 +450,7 @@
           "ask_duration"
         ],
         "answer_facts": [
-          "按压和活动时更痛，安静不动稍好。"
+          "躺着坐着都在转，一动更晕，不是翻身起床才犯的那种。"
         ],
         "is_required": true,
         "score_tags": [
@@ -465,7 +465,7 @@
           "ask_self_care"
         ],
         "answer_facts": [
-          "这个我说不太清楚。"
+          "走不了直线，身子老往一边歪，得人扶着才行。"
         ],
         "is_required": true,
         "score_tags": [
@@ -480,7 +480,7 @@
           "ask_chief_complaint"
         ],
         "answer_facts": [
-          "这个我说不太清楚。"
+          "说话还利索，嘴没歪，手脚也有劲，没发麻。"
         ],
         "is_required": true,
         "score_tags": [
@@ -495,7 +495,7 @@
           "ask_head_injury"
         ],
         "answer_facts": [
-          "这个我说不太清楚。"
+          "看东西不重影，咽东西没问题，头不怎么疼，就是一直恶心想吐。"
         ],
         "is_required": true,
         "score_tags": [
@@ -510,7 +510,7 @@
           "ask_medication"
         ],
         "answer_facts": [
-          "血压172/94 mmHg。"
+          "血压高好些年了，也有点糖尿病；没说过有房颤，防血栓的药没吃过。"
         ],
         "is_required": true,
         "score_tags": [
@@ -525,7 +525,7 @@
           "ask_chief_complaint"
         ],
         "answer_facts": [
-          "这个我说不太清楚。"
+          "耳朵不鸣不响，听得也清楚，没觉得听力变差。"
         ],
         "is_required": true,
         "score_tags": [
@@ -791,7 +791,7 @@
             "critical_fail": false
           },
           {
-            "criterion": "判断需优先处 理",
+            "criterion": "判断需优先处理",
             "score": 2,
             "critical_fail": false
           }
@@ -1026,17 +1026,7 @@
       "眩晕红旗",
       "卒中样症状识别",
       "血糖筛查",
-      "跌倒误吸防护",
-      "十二",
-      "输出限制 不要写治疗处方",
-      "不要写药物剂量",
-      "不要把病例写成医生诊断题",
-      "不要让虚拟患者一开始暴露所有关键信息",
-      "不要省略评分细则",
-      "不要使用真实患者隐私信息",
-      "不要让评分标准过于笼统",
-      "本病例可以直接录入系统病例库",
-      "5."
+      "跌倒误吸防护"
     ]
   },
   "review_status": {
@@ -1176,7 +1166,8 @@
         "scheduled_minute": 6,
         "event_description": "说话略含糊，右手握力较左侧差，恶心加重。",
         "visible_to_student": true,
-        "student_prompt": "请关注患者病情变化"
+        "student_prompt": "请关注患者病情变化",
+        "patient_state_id": "T6_event_1"
       },
       {
         "event_id": "event_002",
@@ -1192,7 +1183,8 @@
         "scheduled_minute": 12,
         "event_description": "嗜睡，GCS 12分，呕吐一次，有误吸风险。",
         "visible_to_student": true,
-        "student_prompt": "请关注患者病情变化"
+        "student_prompt": "请关注患者病情变化",
+        "patient_state_id": "T12_event_2"
       }
     ],
     "reassessment_required_items": [

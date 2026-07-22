@@ -6,8 +6,8 @@
 
 ## 1. 当前状态摘要
 
-系统已通过 4 轮留言板驱动的质量攻坚，达到动态预检分诊平台 MVP 验收标准：
-- 后端 78 tests passed，前端 26 tests passed + 3 E2E passed
+系统已通过多轮留言板驱动的质量攻坚，达到动态预检分诊平台 MVP 验收标准，并持续补充教学管理入口烟测：
+- 后端 218 tests passed，前端 43 tests passed + 9 E2E passed
 - 52 病例（17 静态 + 35 动态），全部含 ≥3 个 patient_states
 - 状态机 13 状态驱动全流程，动态生命体征按时点变化
 - 考核模式完整脱敏，学生入口病例审核过滤
@@ -23,8 +23,8 @@
 | AI | DeepSeek API (deepseek-chat) |
 | 前端 | React 19.2, Vite 8, React Router 7 |
 | 图表 | Recharts 3.8 |
-| 后端测试 | pytest 8.3 (78 tests) |
-| 前端测试 | Vitest 4.1 (26 tests) + Playwright (3 E2E) |
+| 后端测试 | pytest 8.3 (193 tests) |
+| 前端测试 | Vitest 4.1 (43 tests) + Playwright (9 E2E) |
 
 ## 3. 项目规模
 
@@ -33,9 +33,9 @@
 | 总病例 | 52 (17 静态 + 35 动态) |
 | 分诊规则 | 23 条 |
 | 生命体征阈值 | 20 条 (SpO₂/BP/HR/RR/Temp/Pain/GCS/Glucose/SI/MEWS) |
-| 后端测试 | **78 passed** |
-| 前端测试 | **26 passed** |
-| E2E 测试 | **3 passed** |
+| 后端测试 | **218 passed** |
+| 前端测试 | **43 passed** |
+| E2E 测试 | **7 passed** |
 | API 路由 | 69 个端点 |
 
 ## 4. 核心功能模块

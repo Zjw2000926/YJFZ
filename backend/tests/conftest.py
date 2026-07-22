@@ -1,10 +1,20 @@
 import os
 import sys
+import tempfile
 
 # Set env vars BEFORE any app imports
 os.environ["SECRET_KEY"] = "test-secret-key-for-testing-only"
 os.environ["DATABASE_URL"] = "sqlite:///:memory:"
 os.environ["DEEPSEEK_API_KEY"] = "sk-test-placeholder"
+os.environ["BCRYPT_ROUNDS"] = "4"
+os.environ["YJFZ_DEMO_TEACHER_PASSWORD"] = "teacher123"
+os.environ["YJFZ_DEMO_REVIEWER_PASSWORD"] = "reviewer123"
+os.environ["YJFZ_DEMO_ADMIN_PASSWORD"] = "admin123"
+os.environ["YJFZ_DEMO_STUDENT_PASSWORD"] = "123456"
+os.environ.setdefault(
+    "TRIAGE_RUNTIME_DATA_DIR",
+    os.path.join(tempfile.gettempdir(), f"yjfz_pytest_runtime_{os.getpid()}"),
+)
 
 import pytest
 from fastapi.testclient import TestClient

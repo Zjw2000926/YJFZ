@@ -56,7 +56,7 @@
         "和近期管",
         "理情况"
       ],
-      "answer": "普通成人"
+      "answer": "糖尿病查出来四五年了，打胰岛素的，这阵子老忘，打得有一顿没一顿。"
     },
     {
       "id": "q_002",
@@ -65,7 +65,7 @@
         "口渴多尿",
         "持续时间"
       ],
-      "answer": "“特别渴，一直吐，没力气。”"
+      "answer": "这两天特别渴，水一杯接一杯，尿也多，夜里起来好几趟。"
     },
     {
       "id": "q_003",
@@ -75,7 +75,7 @@
         "能否进水",
         "腹痛情况"
       ],
-      "answer": "“特别渴，一直吐，没力气。”"
+      "answer": "今天吐了四五回，喝口水都往外吐，肚子隐隐地疼。"
     },
     {
       "id": "q_004",
@@ -86,7 +86,7 @@
         "尿痛等感",
         "染诱因"
       ],
-      "answer": "根据病例资料回答。"
+      "answer": "现在主要是特别渴、一直吐、没力气；发热、咳嗽或尿痛这些感染诱因我不太确定。"
     },
     {
       "id": "q_005",
@@ -107,7 +107,7 @@
         "运动或应",
         "激事件"
       ],
-      "answer": "普通成人"
+      "answer": "这几天赶项目熬夜，饭不按点吃，胰岛素也断了两天。"
     },
     {
       "id": "chief_complaint",
@@ -434,7 +434,7 @@
           "ask_past_history"
         ],
         "answer_facts": [
-          "普通成人"
+          "糖尿病查出来四五年了，打胰岛素的，这阵子老忘，打得有一顿没一顿。"
         ],
         "is_required": true,
         "score_tags": [
@@ -449,7 +449,7 @@
           "ask_onset_time"
         ],
         "answer_facts": [
-          "刚才开始的，大概十来分钟。"
+          "这两天特别渴，水一杯接一杯，尿也多，夜里起来好几趟。"
         ],
         "is_required": true,
         "score_tags": [
@@ -464,7 +464,7 @@
           "ask_chief_complaint"
         ],
         "answer_facts": [
-          "这个我说不太清楚。"
+          "今天吐了四五回，喝口水都往外吐，肚子隐隐地疼。"
         ],
         "is_required": true,
         "score_tags": [
@@ -509,7 +509,7 @@
           "ask_medication"
         ],
         "answer_facts": [
-          "普通成人"
+          "这几天赶项目熬夜，饭不按点吃，胰岛素也断了两天。"
         ],
         "is_required": true,
         "score_tags": [
@@ -973,7 +973,7 @@
             "critical_fail": false
           },
           {
-            "criterion": "恶化重新分 诊",
+            "criterion": "恶化重新分诊",
             "score": 1,
             "critical_fail": false
           }
@@ -1018,9 +1018,6 @@
       "深大呼吸识别",
       "脱水评估",
       "动态升级",
-      "十二",
-      "输出限制 不写治疗处方",
-      "不写药物剂量",
       "不写成医生诊断题",
       "不让虚拟患者一开始暴露所有关键信息",
       "不省略评分细则",
@@ -1169,7 +1166,8 @@
         "scheduled_minute": 6,
         "event_description": "再次呕吐，头晕加重，HR 132次/分，BP 94/58 mmHg，反应更慢。",
         "visible_to_student": true,
-        "student_prompt": "请关注患者病情变化"
+        "student_prompt": "请关注患者病情变化",
+        "patient_state_id": "T6_event_1"
       },
       {
         "event_id": "event_002",
@@ -1187,7 +1185,8 @@
         "scheduled_minute": 12,
         "event_description": "嗜睡，GCS降至11分，皮肤干冷，BP 84/50 mmHg。",
         "visible_to_student": true,
-        "student_prompt": "请关注患者病情变化"
+        "student_prompt": "请关注患者病情变化",
+        "patient_state_id": "T12_event_2"
       }
     ],
     "reassessment_required_items": [

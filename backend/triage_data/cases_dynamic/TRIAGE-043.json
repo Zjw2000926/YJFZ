@@ -55,7 +55,7 @@
         "否在密闭",
         "空间"
       ],
-      "answer": "“头很痛，恶心，浑身没力气。”"
+      "answer": "在家洗澡，门窗关得严严实实的，浴室里挺闷的。"
     },
     {
       "id": "q_002",
@@ -67,7 +67,7 @@
         "汽车或发",
         "电机"
       ],
-      "answer": "“头很痛，恶心，浑身没力气。”"
+      "answer": "家里用的燃气热水器，就装在浴室里，洗澡烧的就是它。"
     },
     {
       "id": "q_003",
@@ -75,7 +75,7 @@
       "keywords": [
         "多人同症"
       ],
-      "answer": "“头很痛，恶心，浑身没力气。”"
+      "answer": "我老公也难受，他也头晕恶心，开窗透了气才好一点。"
     },
     {
       "id": "q_004",
@@ -85,7 +85,7 @@
         "时间和脱",
         "离时间"
       ],
-      "answer": "“头很痛，恶心，浑身没力气。”"
+      "answer": "在浴室里待了差不多半个钟头，出来到现在有一个来小时了。"
     },
     {
       "id": "q_005",
@@ -105,7 +105,7 @@
         "呼吸困难",
         "心悸"
       ],
-      "answer": "根据病例资料回答。"
+      "answer": "胸口有点发闷，心跳得快，喘气倒还行。"
     },
     {
       "id": "q_007",
@@ -116,7 +116,7 @@
         "老人",
         "仍在现场"
       ],
-      "answer": "“头很痛，恶心，浑身没力气。”"
+      "answer": "家里就我们两口子，孩子老人都不在，屋里现在没人了。"
     },
     {
       "id": "chief_complaint",
@@ -432,7 +432,7 @@
           "ask_chief_complaint"
         ],
         "answer_facts": [
-          "这个我说不太清楚。"
+          "在家洗澡，门窗关得严严实实的，浴室里挺闷的。"
         ],
         "is_required": true,
         "score_tags": [
@@ -447,7 +447,7 @@
           "ask_chief_complaint"
         ],
         "answer_facts": [
-          "这个我说不太清楚。"
+          "家里用的燃气热水器，就装在浴室里，洗澡烧的就是它。"
         ],
         "is_required": true,
         "score_tags": [
@@ -462,7 +462,7 @@
           "ask_chief_complaint"
         ],
         "answer_facts": [
-          "这个我说不太清楚。"
+          "我老公也难受，他也头晕恶心，开窗透了气才好一点。"
         ],
         "is_required": true,
         "score_tags": [
@@ -477,7 +477,7 @@
           "ask_onset_time"
         ],
         "answer_facts": [
-          "刚才开始的，大概十来分钟。"
+          "在浴室里待了差不多半个钟头，出来到现在有一个来小时了。"
         ],
         "is_required": true,
         "score_tags": [
@@ -492,7 +492,7 @@
           "ask_consciousness"
         ],
         "answer_facts": [
-          "意识清楚。"
+          "没晕倒没抽，就是脑子发沉，反应比平时慢半拍。"
         ],
         "is_required": true,
         "score_tags": [
@@ -507,7 +507,7 @@
           "ask_breathing"
         ],
         "answer_facts": [
-          "按压和活动时更痛，安静不动稍好。"
+          "胸口有点发闷，心跳得快，喘气倒还行。"
         ],
         "is_required": true,
         "score_tags": [
@@ -522,7 +522,7 @@
           "ask_chief_complaint"
         ],
         "answer_facts": [
-          "这个我说不太清楚。"
+          "家里就我们两口子，孩子老人都不在，屋里现在没人了。"
         ],
         "is_required": true,
         "score_tags": [
@@ -1023,17 +1023,7 @@
       "环境中毒分诊",
       "多人同症状识别",
       "意识动态评估",
-      "同伴分诊和现场安全",
-      "十二",
-      "输出限制 不要写治疗处方",
-      "不要写药物剂量",
-      "不要把病例写成医生诊断题",
-      "不要让虚拟患者一开始暴露所有关键信息",
-      "不要省略评分细则",
-      "不要使用真实患者隐私信息",
-      "不要让评分标准过于笼统",
-      "本病例可以直接录入系统病例库",
-      "10."
+      "同伴分诊和现场安全"
     ]
   },
   "review_status": {
@@ -1173,7 +1163,8 @@
         "scheduled_minute": 6,
         "event_description": "患者头痛加重，反应更慢，HR 118次/分，丈夫也诉明显头晕。",
         "visible_to_student": true,
-        "student_prompt": "请关注患者病情变化"
+        "student_prompt": "请关注患者病情变化",
+        "patient_state_id": "T6_event_1"
       },
       {
         "event_id": "event_002",
@@ -1189,7 +1180,8 @@
         "scheduled_minute": 12,
         "event_description": "患者嗜睡，GCS降至11分，出现呕吐，站立不稳。",
         "visible_to_student": true,
-        "student_prompt": "请关注患者病情变化"
+        "student_prompt": "请关注患者病情变化",
+        "patient_state_id": "T12_event_2"
       }
     ],
     "reassessment_required_items": [

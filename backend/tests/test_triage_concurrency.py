@@ -1,10 +1,13 @@
-"""P2 并发写入测试: 验证原子写入不会导致数据损坏或丢失"""
-import pytest, threading, json, os, tempfile
-from services.triage_repository import start_record, append_message, _save_record, get_record
+"""P2 并发写入测试: 验证训练记录不会损坏或丢失更新。"""
+import json
+import tempfile
+import threading
+
+from services.triage_repository import append_message
 
 
-def test_atomic_write_no_corruption():
-    """并发写入同一文件不会产生 JSONDecodeError"""
+def test_concurrent_message_appends_do_not_lose_updates():
+    """多个对话请求基于旧快照保存时，所有消息仍应被保留。"""
     import uuid
     # 使用临时目录隔离测试
     import services.triage_repository as repo
@@ -31,12 +34,7 @@ def test_atomic_write_no_corruption():
         def concurrent_write(worker_id):
             try:
                 for i in range(10):
-                    r = repo._load_record(record_id)
-                    if r is None:
-                        continue
-                    r["messages"] = r.get("messages", []) + [{"role": "student", "content": f"worker_{worker_id}_msg_{i}"}]
-                    r["updated_at"] = f"2026-01-01T00:00:{worker_id*10+i:02d}"
-                    repo._save_record(r)
+                    append_message(record_id, "student", f"worker_{worker_id}_msg_{i}")
             except Exception as e:
                 errors.append(f"worker_{worker_id}: {e}")
 
@@ -48,12 +46,11 @@ def test_atomic_write_no_corruption():
         for t in threads:
             t.join()
 
-        # 最终读取不应崩溃
+        assert errors == []
         final = repo._load_record(record_id)
         assert final is not None, "record should exist after concurrent writes"
-        # 消息不应完全丢失
-        msg_count = len(final.get("messages", []))
-        # 并发覆盖可能导致部分丢失，但文件必须可解析
+        assert len(final.get("messages", [])) == 50
+        assert len({message["content"] for message in final["messages"]}) == 50
         assert isinstance(final, dict), "final record must be dict"
 
     finally:

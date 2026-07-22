@@ -5,6 +5,28 @@ const api = axios.create({
   timeout: 120000,
 });
 
+export function getApiErrorDetail(error) {
+  return error?.response?.data?.detail;
+}
+
+export function getApiErrorMessage(error, fallback = "操作失败") {
+  const detail = getApiErrorDetail(error);
+  const cleanText = (value) => (typeof value === "string" && value.trim() ? value.trim() : null);
+  if (cleanText(detail)) return cleanText(detail);
+  if (detail && typeof detail === "object") {
+    return cleanText(detail.message) || cleanText(detail.detail) || cleanText(detail.error) || fallback;
+  }
+  return fallback;
+}
+
+export function isTriagePatientLlmUnavailable(error) {
+  const detail = getApiErrorDetail(error);
+  return error?.response?.status === 503
+    && detail
+    && typeof detail === "object"
+    && detail.code === "TRIAGE_PATIENT_LLM_UNAVAILABLE";
+}
+
 api.interceptors.request.use((config) => {
   const token = localStorage.getItem("token");
   if (token) {
@@ -21,6 +43,10 @@ api.interceptors.response.use(
       localStorage.removeItem("token");
       localStorage.removeItem("user");
       window.location.href = "/login";
+      return Promise.reject(err);
+    }
+
+    if (isTriagePatientLlmUnavailable(err)) {
       return Promise.reject(err);
     }
 
@@ -98,7 +124,7 @@ export function getFollowUpDecisionOptions(recordId) {
 }
 
 export function submitFollowUpDecision(recordId, payload) {
-  return api.post(`/triage/training/${recordId}/follow-up-decision`, payload);
+  return api.post(`/triage/training/${recordId}/follow-up-decision/record`, payload);
 }
 
 // V4 动态病例
@@ -183,6 +209,9 @@ export function reviewTriageCase(caseId, data) {
 }
 export function getTriageLearningPath(userId) {
   return api.get(`/triage/learning-path/${userId}`);
+}
+export function generateTriageLearningPath(userId) {
+  return api.post(`/triage/learning-path/${userId}/generate`);
 }
 export function getTriageScenarios() {
   return api.get("/triage/scenarios");

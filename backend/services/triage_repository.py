@@ -13,13 +13,19 @@ V1 从 JSON 文件读取数据，提供稳定的 API 给路由层。
 
 import json
 import os
-import time
 import uuid
 from datetime import datetime, timezone
 from typing import Optional
 
 from config import TRIAGE_STATIC_DATA_DIR, TRIAGE_RUNTIME_DATA_DIR
 from services.case_types import is_dynamic_case
+from services.runtime_json_store import load_json, save_json
+from services.training_provenance import (
+    build_start_provenance,
+    finalize_scoring_provenance,
+    resolve_case_for_record,
+    snapshot_case,
+)
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # 静态病例数据（Docker 中可只读挂载）
@@ -80,6 +86,7 @@ def list_cases(include_draft: bool = False) -> list:
             "external_id": eid,
             "display_name": case.get("display_name", case.get("title", "")),
             "difficulty": case.get("difficulty", 1),
+            "category": case.get("category", ""),
             "is_dynamic": is_dynamic_case(case),
             "dynamic_profile": (case.get("_validation") or {}).get("dynamic_profile", {}),
             "training_focus": case.get("training_focus", []),
@@ -126,6 +133,11 @@ def get_case_safe(external_id: str) -> Optional[dict]:
                 "dynamic_scoring_rubric", "dynamic_severe_errors",
                 "dynamic_feedback", "required_dynamic_actions",
                 "_validation",
+                # Dialogue/scoring internals. These contain required question
+                # answers and slot-level fact packs used only by backend
+                # dialogue/scoring engines, never by the student client.
+                "required_questions", "dialogue_state_machine",
+                "dialogue_slots", "patient_variants",
                 ]:
         result.pop(key, None)
 
@@ -214,6 +226,8 @@ def start_record(user_id: int, external_id: str, user_display_name: str = "",
         "measured_vitals": [],
         "created_at": now,
         "updated_at": now,
+        "assessment_case_snapshot": snapshot_case(case),
+        "assessment_provenance": build_start_provenance(case),
     }
 
     # 添加开场白消息
@@ -228,17 +242,20 @@ def start_record(user_id: int, external_id: str, user_display_name: str = "",
     return record
 
 
-def append_message(record_id: str, role: str, content: str) -> Optional[dict]:
+def append_message(record_id: str, role: str, content: str, simulation_minute: int | None = None) -> Optional[dict]:
     """追加消息到训练记录"""
     record = _load_record(record_id)
     if not record:
         return None
 
-    record["messages"].append({
+    message = {
         "role": role,
         "content": content,
         "created_at": datetime.now(timezone.utc).isoformat(),
-    })
+    }
+    if simulation_minute is not None:
+        message["simulation_minute"] = int(simulation_minute)
+    record["messages"].append(message)
     record["updated_at"] = datetime.now(timezone.utc).isoformat()
     _save_record(record)
     return record
@@ -282,9 +299,12 @@ def submit_record(record_id: str, payload: dict) -> Optional[dict]:
 
     record["status"] = "submitted"
     record["submitted_at"] = datetime.now(timezone.utc).isoformat()
-    record["final_level_selected"] = record.get("final_level_selected") or payload.get("level")
-    record["final_zone_selected"] = record.get("final_zone_selected") or payload.get("zone")
-    record["final_disposition"] = record.get("final_disposition") or payload.get("disposition", [])
+    if payload.get("level"):
+        record["final_level_selected"] = payload.get("level")
+    if payload.get("zone"):
+        record["final_zone_selected"] = payload.get("zone")
+    if payload.get("disposition") is not None:
+        record["final_disposition"] = payload.get("disposition", [])
     if payload.get("reason"):
         record["triage_reason"] = payload.get("reason")
     if payload.get("note"):
@@ -306,6 +326,11 @@ def get_record(record_id: str, user_id: Optional[int] = None) -> Optional[dict]:
     if user_id is not None and record.get("user_id") != user_id:
         return None
     return record
+
+
+def get_case_for_record(record: dict) -> Optional[dict]:
+    """Return the immutable case version captured when this attempt started."""
+    return resolve_case_for_record(record or {}, get_case)
 
 
 def list_records(user_id: Optional[int] = None) -> list:
@@ -360,12 +385,77 @@ def delete_records(record_ids: list[str], user_id: Optional[int] = None) -> dict
         except FileNotFoundError:
             missing_ids.append(record_id)
 
+    if deleted_ids:
+        _delete_record_runtime_links(set(deleted_ids))
+
     return {
         "requested": len(ids),
         "deleted": len(deleted_ids),
         "deleted_ids": deleted_ids,
         "missing_ids": missing_ids,
     }
+
+
+def _load_runtime_list(filename: str) -> list:
+    path = os.path.join(TRIAGE_RUNTIME_DATA_DIR, filename)
+    return load_json(path, default=[], expected_type=list)
+
+
+def _save_runtime_list(filename: str, items: list) -> None:
+    path = os.path.join(TRIAGE_RUNTIME_DATA_DIR, filename)
+    save_json(path, items, expected_type=list)
+
+
+def _delete_record_runtime_links(record_ids: set[str]) -> None:
+    record_ids = {str(rid) for rid in record_ids if rid}
+    if not record_ids:
+        return
+
+    attempts = _load_runtime_list("assignment_attempts.json")
+    removed_attempt_ids = {
+        str(a.get("attempt_id"))
+        for a in attempts
+        if str(a.get("record_id") or "") in record_ids or str(a.get("report_id") or "") in record_ids
+    }
+    kept_attempts = [
+        a for a in attempts
+        if str(a.get("record_id") or "") not in record_ids and str(a.get("report_id") or "") not in record_ids
+    ]
+    if len(kept_attempts) != len(attempts):
+        _save_runtime_list("assignment_attempts.json", kept_attempts)
+
+    reviews = _load_runtime_list("teacher_reviews.json")
+    kept_reviews = [
+        r for r in reviews
+        if str(r.get("attempt_id") or "") not in removed_attempt_ids
+        and str(r.get("attempt_id") or "") not in record_ids
+    ]
+    if len(kept_reviews) != len(reviews):
+        _save_runtime_list("teacher_reviews.json", kept_reviews)
+
+    events = _load_runtime_list("ai_events.json")
+    kept_events = [e for e in events if str(e.get("record_id") or "") not in record_ids]
+    if len(kept_events) != len(events):
+        _save_runtime_list("ai_events.json", kept_events)
+
+    tasks = _load_runtime_list("tasks.json")
+    changed = False
+    for task in tasks:
+        for assignment in task.get("assignments", []):
+            if str(assignment.get("latest_record_id") or "") in record_ids:
+                assignment["latest_record_id"] = None
+                changed = True
+            old_attempt_ids = [str(x) for x in assignment.get("attempt_ids", [])]
+            new_attempt_ids = [x for x in old_attempt_ids if x not in removed_attempt_ids]
+            if new_attempt_ids != old_attempt_ids:
+                assignment["attempt_ids"] = new_attempt_ids
+                changed = True
+            if not assignment.get("attempt_ids") and assignment.get("status") in ("submitted", "scored", "completed"):
+                assignment["status"] = "not_started"
+                assignment["best_score"] = None
+                changed = True
+    if changed:
+        _save_runtime_list("tasks.json", tasks)
 
 
 def save_score(record_id: str, score_data: dict) -> Optional[dict]:
@@ -378,7 +468,22 @@ def save_score(record_id: str, score_data: dict) -> Optional[dict]:
     record["total_score"] = score_data.get("total_score")
     record["pass_status"] = score_data.get("pass_status")
     record["severe_error_triggered"] = score_data.get("severe_error_triggered", False)
-    record["severe_error_codes"] = score_data.get("severe_errors", [])
+    severe_errors = score_data.get("severe_errors", []) or []
+    serious_codes = score_data.get("serious_error_codes") or [
+        item.get("code") if isinstance(item, dict) else str(item)
+        for item in severe_errors
+        if item
+    ]
+    record["severe_errors"] = severe_errors
+    record["severe_error_codes"] = serious_codes
+    record["serious_error_triggered"] = score_data.get(
+        "serious_error_triggered",
+        score_data.get("severe_error_triggered", False),
+    )
+    record["serious_error_codes"] = serious_codes
+    record["serious_error_reasons"] = score_data.get("serious_error_reasons", [])
+    record["final_result"] = score_data.get("final_result", "")
+    record["override_reason"] = score_data.get("override_reason", "")
     record["score_detail"] = score_data.get("detail_scores")
     record["score_explanations"] = score_data.get("score_explanations", [])
     record["score_explanation_version"] = score_data.get("score_explanation_version", "")
@@ -392,10 +497,20 @@ def save_score(record_id: str, score_data: dict) -> Optional[dict]:
     record["scoring_version"] = score_data.get("scoring_version", "v4")
     record["rubric_version"] = score_data.get("rubric_version", "")
     record["rule_set_version"] = score_data.get("rule_set_version", "")
+    record["app_version"] = score_data.get("app_version", "")
+    record["assessment_provenance"] = finalize_scoring_provenance(
+        record.get("assessment_provenance"), score_data
+    )
+    record["competency_debrief"] = score_data.get("competency_debrief") or (
+        score_data.get("timeline_report") or {}
+    ).get("competency_debrief")
     # P0-D: 持久化 criteria 级证据
     record["effective_score"] = score_data.get("effective_score", score_data.get("total_score"))
     record["criterion_scores"] = score_data.get("criterion_scores", [])
-    record["critical_failures"] = score_data.get("critical_failures", [])
+    record["critical_failures"] = score_data.get("critical_failures") or [
+        item for item in severe_errors
+        if isinstance(item, dict) and item.get("critical_fail")
+    ]
     record["missed_required_questions"] = score_data.get("feedback", {}).get("missed_required_questions", [])
     record["missed_measurements"] = score_data.get("feedback", {}).get("missed_measurements", [])
     record["missed_red_flags"] = score_data.get("feedback", {}).get("missed_red_flags", [])
@@ -412,39 +527,12 @@ def _load_record(record_id: str) -> Optional[dict]:
     path = _record_path(record_id)
     if not os.path.exists(path):
         return None
-    with open(path, "r", encoding="utf-8") as f:
-        return json.load(f)
+    return load_json(path, default={}, expected_type=dict)
 
 
 def _save_record(record: dict):
     path = _record_path(record["id"])
-    tmp = f"{path}.{os.getpid()}.{uuid.uuid4().hex}.tmp"
-    with open(tmp, "w", encoding="utf-8") as f:
-        json.dump(record, f, ensure_ascii=False, indent=2)
-    last_error = None
-    for attempt in range(8):
-        try:
-            os.replace(tmp, path)
-            return
-        except PermissionError as exc:
-            last_error = exc
-            time.sleep(0.03 * (attempt + 1))
-    try:
-        with open(path, "w", encoding="utf-8") as f:
-            json.dump(record, f, ensure_ascii=False, indent=2)
-        if os.path.exists(tmp):
-            try:
-                os.remove(tmp)
-            except OSError:
-                pass
-        return
-    except PermissionError:
-        if os.path.exists(tmp):
-            try:
-                os.remove(tmp)
-            except OSError:
-                pass
-        raise last_error
+    save_json(path, record, expected_type=dict)
 
 
 def normalize_triage_level(level_str: str) -> str:

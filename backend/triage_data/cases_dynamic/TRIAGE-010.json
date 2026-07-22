@@ -56,7 +56,7 @@
         "时间和是",
         "否突然"
       ],
-      "answer": "“头晕，走路歪，看东西有两个影。”"
+      "answer": "早上起床一睁眼就天旋地转，到现在一直没停。"
     },
     {
       "id": "q_002",
@@ -66,7 +66,7 @@
         "构音障碍",
         "吞咽呛咳"
       ],
-      "answer": "“头晕，走路歪，看东西有两个影。”"
+      "answer": "看东西一个变俩；说话还清楚，喝水没呛。"
     },
     {
       "id": "q_003",
@@ -76,7 +76,7 @@
         "无力",
         "共济异常"
       ],
-      "answer": "“头晕，走路歪，看东西有两个影。”"
+      "answer": "手脚劲还有，就是拿东西不稳，走路老往一边歪。"
     },
     {
       "id": "q_004",
@@ -96,7 +96,7 @@
         "听力下降",
         "体位诱发"
       ],
-      "answer": "“头晕，走路歪，看东西有两个影。”"
+      "answer": "耳朵不鸣，听得清；不是翻身抬头才晕，是一直都在晕。"
     },
     {
       "id": "q_006",
@@ -107,7 +107,7 @@
         "房颤",
         "卒中史"
       ],
-      "answer": "老年人"
+      "answer": "血压高好些年了；血糖正常，心脏没说过房颤，也没中过风。"
     },
     {
       "id": "chief_complaint",
@@ -415,7 +415,7 @@
           "ask_onset_time"
         ],
         "answer_facts": [
-          "刚才开始的，大概十来分钟。"
+          "早上起床一睁眼就天旋地转，到现在一直没停。"
         ],
         "is_required": true,
         "score_tags": [
@@ -430,7 +430,7 @@
           "ask_chief_complaint"
         ],
         "answer_facts": [
-          "这个我说不太清楚。"
+          "看东西一个变俩；说话还清楚，喝水没呛。"
         ],
         "is_required": true,
         "score_tags": [
@@ -445,7 +445,7 @@
           "ask_chief_complaint"
         ],
         "answer_facts": [
-          "这个我说不太清楚。"
+          "手脚劲还有，就是拿东西不稳，走路老往一边歪。"
         ],
         "is_required": true,
         "score_tags": [
@@ -475,7 +475,7 @@
           "ask_chief_complaint"
         ],
         "answer_facts": [
-          "按压和活动时更痛，安静不动稍好。"
+          "耳朵不鸣，听得清；不是翻身抬头才晕，是一直都在晕。"
         ],
         "is_required": true,
         "score_tags": [
@@ -490,7 +490,7 @@
           "ask_chief_complaint"
         ],
         "answer_facts": [
-          "老年人"
+          "血压高好些年了；血糖正常，心脏没说过房颤，也没中过风。"
         ],
         "is_required": true,
         "score_tags": [
@@ -836,7 +836,7 @@
     "correct_points": "能识别核心主诉、关键生命体征异常和对应分诊等级。",
     "risk_if_missed": "误认为普通耳石症；只记录“头晕”，未观察复视和步态",
     "key_red_flag": "老年突发眩晕；复视；步态不稳/共济异常",
-    "reason_for_triage_level": "该患者应分为Ⅱ级。老年患者突发眩晕伴复视和步态不稳，是神经系统高危信号。虽然生命体征稳定、意识清 楚、未出现明确偏瘫或昏迷，但不能作为普通Ⅲ级眩晕候诊。Ⅱ级的依据是存在后循环神经急症风险，需要神 经急症优先评估或卒中流程。1.",
+    "reason_for_triage_level": "该患者应分为Ⅱ级。老年患者突发眩晕伴复视和步态不稳，是神经系统高危信号。虽然生命体征稳定、意识清楚、未出现明确偏瘫或昏迷，但不能作为普通Ⅲ级眩晕候诊。Ⅱ级的依据是存在后循环神经急症风险，需要神经急症优先评估或卒中流程。",
     "correct_triage_logic": "先进行第一眼评估和生命体征判断，再聚焦追问高危症状，最后匹配分诊等级、区域和复评要求。",
     "recommended_remediation": [
       "第一眼评估",
@@ -976,7 +976,8 @@
         "scheduled_minute": 8,
         "event_description": "恶心加重，站立更不稳，出现轻度构音不清。",
         "visible_to_student": true,
-        "student_prompt": "请关注患者病情变化"
+        "student_prompt": "请关注患者病情变化",
+        "patient_state_id": "T8_event_1"
       },
       {
         "event_id": "event_002",
@@ -992,7 +993,8 @@
         "scheduled_minute": 15,
         "event_description": "右上肢持物困难，言语更含糊，仍清醒，GCS 15分。",
         "visible_to_student": true,
-        "student_prompt": "请关注患者病情变化"
+        "student_prompt": "请关注患者病情变化",
+        "patient_state_id": "T15_event_2"
       }
     ],
     "reassessment_required_items": [

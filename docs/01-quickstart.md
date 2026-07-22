@@ -1,15 +1,20 @@
 # 快速启动指南
 
-## 默认账号
+## 账号说明
 
-| 角色 | 用户名 | 密码 |
-|------|--------|------|
-| 教师/审核员 | `admin` | `admin123` |
-| 学生 | `student1` ~ `student5` | `123456` |
+本地开发环境可自动创建演示账号；正式部署默认不会创建演示账号。演示账号密码由部署/培训管理员单独发放，不写入前端页面或公开文档。
+
+如需本地演示账号，请确认：
+
+- 后端环境变量 `YJFZ_SEED_DEMO_USERS=true`
+- 前端如需显示演示提示，可设置 `VITE_SHOW_DEMO_CREDENTIALS=true`
+- `VITE_DEMO_CREDENTIALS_TEXT` 仅用于本地演示提示，正式部署不要写入真实口令
 
 ## 一键启动
 
 双击 `start.bat` → 后端 :8010 + 前端 :3010
+
+`start.bat` 会自动定位项目目录；如果端口已运行，会跳过重复启动并直接显示访问地址。
 
 或手动：
 ```bash
@@ -34,16 +39,16 @@ docker compose up --build
 ## 核心验证
 
 ```bash
-cd backend && pytest -q              # 78 passed
+cd backend && pytest -q              # 218 passed
 cd frontend && npm run lint          # 0/0
-npm run test -- --run                # 26 passed
+npm run test -- --run                # 43 passed
 npm run build                        # 成功
-npx playwright test                  # 3 passed (E2E)
+npx playwright test                  # 7 passed (E2E，需要 AUDIT_*_PASSWORD)
 ```
 
 ## 动态病例体验
 
-1. 用 `student1 / 123456` 登录
+1. 使用学员演示账号登录
 2. 病例列表中找到 `右下腹痛候诊期间病情恶化`（动态标识）
 3. 点击进入 → 右侧面板：
    - 第一眼观察 → 测量生命体征 → 选择 III 级/黄区 → 记录初始分诊
@@ -57,6 +62,7 @@ npx playwright test                  # 3 passed (E2E)
 |------|------|------|
 | `SECRET_KEY` | **是** | JWT 密钥 |
 | `DEEPSEEK_API_KEY` | 否 | LLM API Key |
-| `TRIAGE_USE_LLM` | 否 | 启用 LLM 自然化 (默认 false) |
+| `TRIAGE_REQUIRE_LLM_PATIENT_REPLY` | 否 | 训练接口最终患者回答必须调用 LLM，默认 true |
+| `TRIAGE_USE_LLM` | 否 | 允许草稿阶段额外调用 LLM，通常保持 false |
 | `TRIAGE_STATIC_DATA_DIR` | 否 | 静态病例目录 |
-| `TRIAGE_RUNTIME_DATA_DIR` | 否 | 运行时数据目录 |
+| `TRIAGE_RUNTIME_DATA_DIR` | 否 | 运行时数据目录，默认 `backend/runtime_triage_data`；相对路径锚定到 `backend/` |

@@ -3,7 +3,7 @@
 支持: 绝对分钟推进、patient_states、事件类型、训练/考核模式提示、复评逾期检测。
 """
 
-import json, os, copy
+import json, os, copy, re
 from datetime import datetime, timezone
 from typing import Any, Optional
 
@@ -293,7 +293,7 @@ ANSWER_LIKE_EVENT_KEYS = {
 
 def _natural_event_cue(ev: dict, mode: str = "practice") -> str:
     """Build a student-facing timeline cue without leaking the expected action."""
-    expression = str(ev.get("patient_expression") or "").strip()
+    expression = _student_observable_text(str(ev.get("patient_expression") or "").strip())
     description = str(ev.get("event_description") or "").strip()
     event_type = str(ev.get("event_type") or "")
     minute = ev.get("scheduled_minute", 0)
@@ -304,10 +304,10 @@ def _natural_event_cue(ev: dict, mode: str = "practice") -> str:
         return f"候诊区患者反馈：{expression}"
 
     if description:
-        text = description
+        text = _student_observable_text(description)
         for token in ("Ⅱ级", "Ⅲ级", "Ⅰ级", "Ⅳ级", "红区", "黄区", "绿区", "升级", "必须", "立即"):
             text = text.replace(token, "")
-        text = text.replace("HR", "心率").replace("BP", "血压").strip(" ，,。")
+        text = text.strip(" ，,。")
         if text:
             return f"第{minute}分钟患者状态出现变化：{text}"
 
@@ -344,7 +344,7 @@ def sanitize_timeline_events_for_mode(events: list, mode: str, current_minute: i
         item.update({
             "visible_to_student": bool(ev.get("visible_to_student", True)),
             "event_description": cue,
-            "patient_expression": ev.get("patient_expression", ""),
+            "patient_expression": _student_observable_text(ev.get("patient_expression", "")),
             "requires_reassessment": bool(ev.get("requires_reassessment")),
             "student_prompt": "" if mode in ("exam", "osce") else cue,
         })
@@ -364,6 +364,39 @@ def sanitize_patient_state_for_mode(patient_state: dict, mode: str) -> dict:
     return _sanitize_patient_state_safe(patient_state)
 
 
+def persist_state_update(record: dict, snapshot: dict, source: str = "timeline") -> dict:
+    """Persist a student-safe patient-state card for reload continuity.
+
+    State cards used to live only in React memory, so leaving and re-entering a
+    case removed the T15/T30 sequence. Store only observable fields and suppress
+    an exact duplicate at the same simulation minute.
+    """
+    allowed_keys = {
+        "type", "minute", "simulation_minute", "title", "state_name",
+        "appearance", "expression", "reassessment_due", "deteriorated",
+        "current_stage", "patient_state_id", "visual_state",
+    }
+    item = {
+        key: copy.deepcopy(value)
+        for key, value in (snapshot or {}).items()
+        if key in allowed_keys
+    }
+    minute = int(item.get("simulation_minute", item.get("minute", 0)) or 0)
+    item["minute"] = minute
+    item["simulation_minute"] = minute
+    item["type"] = "patient_state_snapshot"
+    item["source"] = source
+
+    updates = record.setdefault("state_updates", [])
+    comparison_keys = ("minute", "state_name", "appearance", "expression", "deteriorated")
+    if updates and all(updates[-1].get(key) == item.get(key) for key in comparison_keys):
+        return updates[-1]
+
+    item["created_at"] = datetime.now(timezone.utc).isoformat()
+    updates.append(item)
+    return item
+
+
 def _sanitize_patient_state_safe(ps: dict) -> dict:
     """移除所有标准答案和答案化字段"""
     safe = dict(ps)
@@ -376,7 +409,17 @@ def _sanitize_patient_state_safe(ps: dict) -> dict:
     if "vitals" in safe and safe["vitals"]:
         # 保留为空 dict 或最小信息
         safe["vitals"] = {}
+    for key in ("state_name", "expression", "appearance", "chief_complaint", "symptom_description"):
+        if safe.get(key):
+            safe[key] = _student_observable_text(str(safe.get(key)))
     return safe
+
+
+def _student_observable_text(text: str) -> str:
+    """Keep student-facing status cards from revealing unmeasured vital values."""
+    from services.student_observable_text import sanitize_observable_text
+
+    return sanitize_observable_text(text)
 
 
 def get_current_patient_state(record: dict, case_data: dict = None) -> dict:
@@ -410,11 +453,21 @@ def get_current_patient_state(record: dict, case_data: dict = None) -> dict:
             "state_id": ps.get("state_id", ""),
             "patient_state_id": ps.get("state_id", ""),
             "state_name": ps.get("state_name", ""),
+            "mental_status": ps.get("mental_status") or ps.get("consciousness") or "",
             "standard_triage_level": ps.get("standard_triage_level", ""),
             "standard_area": ps.get("standard_area", ""),
             "recommended_actions": ps.get("recommended_actions", []),
             "state_vitals": merged_vitals,
         })
+
+    from services.patient_visual_service import build_patient_visual_state, observable_status_text
+    result["visual_state"] = build_patient_visual_state(case_data or {}, ps or result, minute)
+    if ps and int(result["visual_state"].get("state_index") or 0) > 0:
+        # Generated cases sometimes repeat the T0 appearance string in later
+        # states even though state_name/symptom_description clearly changed.
+        # Derive the student-facing appearance from the current state so T8/T15
+        # never present a stale first-look snapshot.
+        result["appearance"] = observable_status_text(result["visual_state"], appearance)
 
     return result
 
@@ -438,7 +491,8 @@ def get_current_vital_signs(record: dict, case_data: dict) -> dict:
 
 def record_triage_decision(record: dict, decision_type: str, level: str, area: str = "",
                            reassessment_minutes: int = None, notify_doctor: bool = False,
-                           reason: str = "") -> dict:
+                           reason: str = "", disposition: list[str] | None = None,
+                           note: str = "") -> dict:
     """记录一次分诊决策到 record.triage_decisions"""
     state = record.get("timeline_state", {})
     minute = state.get("current_simulated_minute", 0)
@@ -453,6 +507,8 @@ def record_triage_decision(record: dict, decision_type: str, level: str, area: s
         "reassessment_minutes": reassessment_minutes,
         "notify_doctor": notify_doctor,
         "reason": reason,
+        "disposition": list(disposition or []),
+        "note": str(note or ""),
         "previous_level": previous_level,
         "previous_area": previous_area,
         "recorded_at": datetime.now(timezone.utc).isoformat(),

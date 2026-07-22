@@ -1,4 +1,4 @@
-export default function Card({ title, titleIcon: TitleIcon, actions, children, style, className = "" }) {
+export default function Card({ title, titleIcon: TitleIcon, actions, children, style, className = "", ...props }) {
   return (
     <div
       className={`card ${className}`}
@@ -8,6 +8,7 @@ export default function Card({ title, titleIcon: TitleIcon, actions, children, s
         borderRadius: "var(--radius-lg)",
         ...style,
       }}
+      {...props}
     >
       {(title || actions) && (
         <div

@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { useParams, useLocation } from "react-router-dom";
-import { getTriageRecord, submitTeacherReview } from "../../api";
+import { getApiErrorMessage, getTriageRecord, submitTeacherReview } from "../../api";
 import Layout from "../../components/Layout";
 import PageHeader from "../../components/ui/PageHeader";
 import Card from "../../components/ui/Card";
@@ -9,11 +9,185 @@ import LoadingState from "../../components/ui/LoadingState";
 import { useToast } from "../../components/useToast";
 import { ClipboardList, AlertTriangle, CheckCircle } from "lucide-react";
 import ScoreBreakdownDetails from "../../components/triage/ScoreBreakdownDetails";
+import PatientTimelineReplay from "../../components/triage/PatientTimelineReplay";
 
 const PASS_LABELS = { excellent: "优秀", good: "良好", pass: "合格", fail: "不合格" };
 const PASS_COLORS = { excellent: "success", good: "info", pass: "warning", fail: "danger" };
+const VITAL_LABELS = {
+  blood_pressure: "血压",
+  blood_pressure_systolic: "收缩压",
+  blood_pressure_diastolic: "舒张压",
+  systolic_bp_mmhg: "收缩压",
+  diastolic_bp_mmhg: "舒张压",
+  temperature: "体温",
+  temperature_c: "体温",
+  heart_rate: "心率",
+  heart_rate_bpm: "心率",
+  respiratory_rate: "呼吸频率",
+  respiratory_rate_bpm: "呼吸频率",
+  spo2: "SpO₂",
+  spo2_percent: "SpO₂",
+  pain_score: "疼痛评分",
+  consciousness: "意识",
+  gcs: "GCS",
+  gcs_score: "GCS",
+  blood_glucose: "血糖",
+  blood_glucose_mmol_l: "血糖",
+  skin_perfusion: "皮肤灌注",
+  other_assessments: "其他评估",
+};
+const VITAL_UNITS = {
+  blood_pressure_systolic: "mmHg",
+  blood_pressure_diastolic: "mmHg",
+  systolic_bp_mmhg: "mmHg",
+  diastolic_bp_mmhg: "mmHg",
+  temperature: "℃",
+  temperature_c: "℃",
+  heart_rate: "次/分",
+  heart_rate_bpm: "次/分",
+  respiratory_rate: "次/分",
+  respiratory_rate_bpm: "次/分",
+  spo2: "%",
+  spo2_percent: "%",
+  pain_score: "分",
+  blood_glucose: "mmol/L",
+  blood_glucose_mmol_l: "mmol/L",
+};
+const VITAL_ORDER = [
+  "blood_pressure",
+  "blood_pressure_systolic",
+  "blood_pressure_diastolic",
+  "systolic_bp_mmhg",
+  "diastolic_bp_mmhg",
+  "temperature_c",
+  "temperature",
+  "heart_rate_bpm",
+  "heart_rate",
+  "respiratory_rate_bpm",
+  "respiratory_rate",
+  "spo2_percent",
+  "spo2",
+  "pain_score",
+  "consciousness",
+  "gcs_score",
+  "gcs",
+  "blood_glucose_mmol_l",
+  "blood_glucose",
+  "skin_perfusion",
+  "other_assessments",
+];
+const ACTION_LABELS = {
+  measure_vitals: "测量生命体征",
+  observe_patient: "第一眼观察",
+  initial_triage: "初始分诊",
+  reassess: "候诊复评",
+  upgrade_triage: "重新/升级分诊",
+  notify_doctor: "通知医生",
+  record_note: "记录说明",
+  submit: "提交病例",
+  submit_disposition: "提交处置安排",
+  record_triage_reason: "记录分诊理由",
+  select_level: "选择分诊等级",
+  select_zone: "选择就诊区域",
+  advance_time: "推进时间",
+};
+const ACTION_DETAIL_LABELS = {
+  ids: "测量项目",
+  measurement_ids: "测量项目",
+  canonical_items: "标准化项目",
+  result: "结果",
+  minute: "模拟分钟",
+  level: "分诊等级",
+  zone: "就诊区域",
+  area: "就诊区域",
+  reason: "理由",
+  note: "记录说明",
+  content: "内容",
+  disposition: "处置安排",
+  notify_doctor: "通知医生",
+};
 
 const toArray = (v) => Array.isArray(v) ? v : (v ? [v] : []);
+const uniqueTexts = (items) => {
+  const seen = new Set();
+  const result = [];
+  items.forEach((item) => {
+    const text = String(item || "").trim();
+    if (!text || seen.has(text)) return;
+    seen.add(text);
+    result.push(text);
+  });
+  return result;
+};
+const extractScoreDeductions = (detailScores = {}) => {
+  const items = [];
+  Object.values(detailScores || {}).forEach((dim) => {
+    (dim?.criteria || []).forEach((criterion) => {
+      const score = Number(criterion?.score || 0);
+      const max = Number(criterion?.max ?? criterion?.max_score ?? 0);
+      const hasLoss = max > 0 && score < max;
+      const reason = criterion?.deduction_reason || criterion?.missed_reason;
+      const label = criterion?.label || criterion?.id || dim?.name;
+      if (hasLoss && reason) {
+        items.push(label ? `${label}: ${reason}` : reason);
+      } else if (criterion?.status === "missed" && label) {
+        items.push(label);
+      }
+    });
+    toArray(dim?.deduction_reasons).forEach((reason) => {
+      if (reason) items.push(reason);
+    });
+  });
+  return uniqueTexts(items);
+};
+const formatVitalValue = (key, value) => {
+  if (value == null || value === "") return "未记录";
+  const text = String(value);
+  if (key === "blood_pressure" || /mmHg|℃|%|次\/分|mmol\/L|分$/.test(text)) return text;
+  return `${text}${VITAL_UNITS[key] ? ` ${VITAL_UNITS[key]}` : ""}`;
+};
+const formatVitalResultEntries = (result = {}) => {
+  const entries = Object.entries(result || {}).filter(([, value]) => value != null && value !== "");
+  return entries.sort(([a], [b]) => {
+    const ai = VITAL_ORDER.indexOf(a);
+    const bi = VITAL_ORDER.indexOf(b);
+    return (ai === -1 ? 999 : ai) - (bi === -1 ? 999 : bi);
+  }).map(([key, value]) => ({
+    key,
+    label: VITAL_LABELS[key] || key,
+    value: formatVitalValue(key, value),
+  }));
+};
+const formatActionTime = (action = {}) => {
+  const value = action.created_at || action.timestamp;
+  if (value) {
+    const date = new Date(value);
+    if (!Number.isNaN(date.getTime())) return date.toLocaleString("zh-CN");
+    return String(value);
+  }
+  const minute = action.simulation_minute ?? action.minute;
+  return minute != null ? `T${minute}分钟` : "—";
+};
+const formatActionPayload = (payload) => {
+  if (payload == null || payload === "") return "—";
+  if (typeof payload !== "object") return String(payload);
+  return Object.entries(payload)
+    .filter(([, value]) => value != null && value !== "")
+    .map(([key, value]) => {
+      const label = ACTION_DETAIL_LABELS[key] || key;
+      const text = Array.isArray(value) ? value.join("、") : String(value);
+      return `${label}: ${text}`;
+    })
+    .join("；") || "—";
+};
+const collectRawActions = (record, timelineReport) => (
+  record?.actions
+  || record?.student_actions
+  || record?.action_logs
+  || timelineReport?.action_timeline
+  || timelineReport?.student_actions
+  || []
+);
 
 export default function TriageRecordDetail({ user, onLogout }) {
   const { id } = useParams();
@@ -41,14 +215,14 @@ export default function TriageRecordDetail({ user, onLogout }) {
       const rec = data.record;
       setRecord(rec);
       // 使用 != null 同时匹配 null 和 undefined
-      if (rec?.total_score != null && rec?.score_detail) {
+      if (rec?.total_score != null) {
         // 从 record 恢复完整评分数据
         setScore({
           total_score: rec.total_score,
           pass_status: rec.pass_status,
           severe_error_triggered: rec.severe_error_triggered,
           severe_errors: rec.severe_error_codes || [],
-          detail_scores: rec.score_detail,
+          detail_scores: rec.score_detail || null,
           score_explanations: rec.score_explanations || [],
           criterion_scores: rec.criterion_scores || [],
           rule_result: rec.rule_result || null,
@@ -63,8 +237,8 @@ export default function TriageRecordDetail({ user, onLogout }) {
         setScore(null);
       }
     }).catch((err) => {
-      const message = err.response?.data?.detail || "加载记录失败，请确认该报告未被删除且当前账号有权限查看。";
-      setLoadError(typeof message === "string" ? message : message?.message || "加载记录失败");
+      const message = getApiErrorMessage(err, "加载记录失败，请确认该报告未被删除且当前账号有权限查看。");
+      setLoadError(message);
       toast.error("加载记录失败");
     })
       .finally(() => setLoading(false));
@@ -76,15 +250,26 @@ export default function TriageRecordDetail({ user, onLogout }) {
   const feedbackEvidence = feedback.feedback_evidence || {};
   const feedbackEvidenceItems = toArray(feedbackEvidence.covered_items);
   const feedbackEvidenceBasis = feedbackEvidence.basis || "";
-  const missedItems = [
+  const scoreDeductionItems = extractScoreDeductions(score?.detail_scores);
+  const feedbackWeaknessItems = uniqueTexts([
+    ...toArray(feedback.weaknesses),
+    ...toArray(feedback.decision_errors),
+    ...toArray(feedback.incorrect_points),
+  ]);
+  const missedItems = uniqueTexts([
     ...toArray(feedback.missed_required_questions),
     ...toArray(feedback.missed_measurements),
     ...toArray(feedback.missed_red_flags),
     ...toArray(feedback.missed_content),
-  ];
-  const remediation = toArray(feedback.recommended_remediation).length > 0
-    ? toArray(feedback.recommended_remediation)
-    : toArray(feedback.next_practice_focus);
+    ...feedbackWeaknessItems,
+    ...scoreDeductionItems,
+  ]);
+  const remediation = uniqueTexts([
+    ...toArray(feedback.recommended_remediation),
+    ...toArray(feedback.next_practice_focus),
+    ...toArray(feedback.improvement_suggestions),
+    ...toArray(feedback.suggestions),
+  ]);
   const isExamMode = record?.mode === "exam" || record?.mode === "osce";
   const isEducator = ["teacher", "reviewer", "admin"].includes(user?.role);
   const scoreReleased = !isExamMode || Boolean(record?.score_released || record?.show_feedback_immediately);
@@ -93,7 +278,9 @@ export default function TriageRecordDetail({ user, onLogout }) {
   const canSeeScore = scoreReleased || isEducator;
   const canSeeDetailedFeedback = feedbackReleased || isEducator;
   const canSeeStandardAnswer = standardAnswerReleased || isEducator;
-  const hasHiddenExamContent = isExamMode && !isEducator && score && (
+  const assessmentProvenance = record?.assessment_provenance || score?.assessment_provenance || score?.timeline_report?.assessment_provenance;
+  const competencyDebrief = record?.competency_debrief || score?.competency_debrief || score?.timeline_report?.competency_debrief;
+  const hasHiddenExamContent = isExamMode && !isEducator && (
     !canSeeScore || !canSeeDetailedFeedback || (score?.standard_answer && !canSeeStandardAnswer)
   );
   const canReview = ["teacher", "admin"].includes(user?.role) && Boolean(score);
@@ -104,6 +291,7 @@ export default function TriageRecordDetail({ user, onLogout }) {
   const showUpgradeStatus = timelineReport.upgrade_applicable === true;
   const showDoctorStatus = timelineReport.doctor_notification_required === true;
   const followUpReview = timelineReport.follow_up_decision_review || {};
+  const rawActions = collectRawActions(record, timelineReport);
 
   const handleTeacherReview = async () => {
     const value = Number(teacherScore);
@@ -124,7 +312,7 @@ export default function TriageRecordDetail({ user, onLogout }) {
       } : prev);
       toast.success("教师复核已保存");
     } catch (err) {
-      toast.error(err.response?.data?.detail || "保存复核失败");
+      toast.error(getApiErrorMessage(err, "保存复核失败"));
     } finally {
       setReviewing(false);
     }
@@ -248,6 +436,35 @@ export default function TriageRecordDetail({ user, onLogout }) {
         </Card>
       )}
 
+      {canSeeDetailedFeedback && assessmentProvenance && (
+        <Card title="评估版本与依据" style={{ marginBottom: 16 }}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 10, fontSize: "0.8rem" }}>
+            <div><span style={{ color: "#6b7280" }}>病例来源版本：</span>{assessmentProvenance.case?.source_version || "未记录"}</div>
+            <div><span style={{ color: "#6b7280" }}>病例结构版本：</span>{assessmentProvenance.case?.schema_version || "未记录"}</div>
+            <div><span style={{ color: "#6b7280" }}>评分引擎：</span>{assessmentProvenance.scoring?.scoring_version || "未记录"}</div>
+            <div><span style={{ color: "#6b7280" }}>评分解释：</span>{assessmentProvenance.scoring?.score_explanation_version || "未记录"}</div>
+            <div><span style={{ color: "#6b7280" }}>评分量表：</span>{assessmentProvenance.rubric?.id || "未记录"} / {assessmentProvenance.scoring?.rubric_version || assessmentProvenance.rubric?.version || "未记录"}</div>
+            <div><span style={{ color: "#6b7280" }}>临床规则集：</span>{assessmentProvenance.scoring?.rule_set_version || assessmentProvenance.rule_set?.version || "未记录"}</div>
+            <div><span style={{ color: "#6b7280" }}>应用版本：</span>{assessmentProvenance.app_version || "未记录"}</div>
+            <div style={{ overflowWrap: "anywhere" }}><span style={{ color: "#6b7280" }}>病例内容哈希：</span>{assessmentProvenance.case?.content_sha256 || "未记录"}</div>
+          </div>
+          {assessmentProvenance.reference_set?.scope_note && (
+            <div style={{ marginTop: 12, padding: 10, background: "#f8fafc", borderLeft: "3px solid #2563eb", fontSize: "0.78rem", color: "#475569" }}>
+              {assessmentProvenance.reference_set.scope_note}
+            </div>
+          )}
+          {(assessmentProvenance.reference_set?.references || []).length > 0 && (
+            <div style={{ marginTop: 10, display: "grid", gap: 6, fontSize: "0.78rem" }}>
+              {assessmentProvenance.reference_set.references.map((reference) => (
+                <div key={reference.id || reference.title}>
+                  <strong>{reference.organization || "标准机构"}</strong>：{reference.title || "—"}（{reference.edition || reference.published || "版本未记录"}）
+                </div>
+              ))}
+            </div>
+          )}
+        </Card>
+      )}
+
       {/* 分诊对比 */}
       {score?.standard_answer && canSeeStandardAnswer && (
         <Card title="分诊决策对比" style={{ marginBottom: 16 }}>
@@ -283,6 +500,12 @@ export default function TriageRecordDetail({ user, onLogout }) {
               <div>学员: {score.timeline_report.student_final_level} / {score.timeline_report.student_final_area}</div>
             </div>
           </div>
+          <PatientTimelineReplay
+            nodes={score.timeline_report.timeline_nodes}
+            vitalLog={score.timeline_report.vital_measurement_log || []}
+            caseId={record.case_external_id}
+          />
+          <div style={{ marginTop: 12, fontSize: "0.7rem", fontWeight: 700, color: "#475569" }}>时间线文字明细</div>
           {score.timeline_report.timeline_nodes.map((node, i) => (
             <div key={i} style={{ display: "flex", gap: 8, padding: "6px 0", borderBottom: "1px solid #f3f4f6", fontSize: "0.75rem" }}>
               <span style={{ fontWeight: 600, color: "#6b7280", minWidth: 60 }}>{node.label}</span>
@@ -362,14 +585,20 @@ export default function TriageRecordDetail({ user, onLogout }) {
       {/* 生命体征测量记录 */}
       {(score?.timeline_report?.vital_measurement_log || []).length > 0 && canSeeDetailedFeedback && (
         <Card title="生命体征测量记录" style={{ marginBottom: 16 }}>
-          {score.timeline_report.vital_measurement_log.map((log, i) => (
-            <div key={i} style={{ fontSize: "0.72rem", padding: "4px 0", borderBottom: "1px solid #f3f4f6" }}>
-              <span style={{ fontWeight: 600 }}>T{log.simulation_minute}分钟: </span>
-              {Object.entries(log.result || {}).map(([k, v]) => (
-                <span key={k} style={{ marginRight: 8, color: "#374151" }}>{k}: {String(v)}</span>
-              ))}
+          {score.timeline_report.vital_measurement_log.map((log, i) => {
+            const vitalEntries = formatVitalResultEntries(log.result || {});
+            return (
+            <div key={i} style={{ fontSize: "0.72rem", padding: "8px 0", borderBottom: "1px solid #f3f4f6" }}>
+              <div style={{ fontWeight: 700, marginBottom: 4 }}>T{log.simulation_minute ?? 0}分钟</div>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+                {vitalEntries.length > 0 ? vitalEntries.map((entry) => (
+                  <span key={entry.key} style={{ padding: "3px 7px", borderRadius: 999, background: "#f8fafc", color: "#374151", border: "1px solid #e5e7eb" }}>
+                    {entry.label}: {entry.value}
+                  </span>
+                )) : <span style={{ color: "#64748b" }}>未记录具体测量结果</span>}
+              </div>
             </div>
-          ))}
+          );})}
         </Card>
       )}
 
@@ -399,6 +628,41 @@ export default function TriageRecordDetail({ user, onLogout }) {
               {cs.teaching_point && <div style={{ color: "#2563eb", fontSize: "0.68rem" }}>教学点: {cs.teaching_point}</div>}
             </div>
           ))}
+        </Card>
+      )}
+
+      {canSeeDetailedFeedback && competencyDebrief && (
+        <Card title="胜任力复盘与迁移" style={{ marginBottom: 16 }}>
+          <div style={{ display: "grid", gap: 8 }}>
+            {(competencyDebrief.dimensions || []).map((item) => (
+              <div key={`${item.competency_id}-${item.source_dimension}`} style={{ display: "grid", gridTemplateColumns: "minmax(130px, 1fr) 90px minmax(130px, 1fr)", gap: 10, alignItems: "center", padding: "8px 0", borderBottom: "1px solid #f1f5f9", fontSize: "0.76rem" }}>
+                <strong>{item.label}</strong>
+                <span>{item.score}/{item.max_score}</span>
+                <span style={{ color: item.ratio >= 0.75 ? "#15803d" : item.ratio >= 0.6 ? "#b45309" : "#b91c1c" }}>{item.status_label}</span>
+              </div>
+            ))}
+          </div>
+          <div style={{ marginTop: 12, padding: 10, background: competencyDebrief.safety_gate_met ? "#f0fdf4" : "#fef2f2", color: competencyDebrief.safety_gate_met ? "#166534" : "#991b1b", fontSize: "0.78rem" }}>
+            <strong>安全门槛：</strong>{competencyDebrief.safety_gate_note}
+          </div>
+          {(competencyDebrief.reflection_prompts || []).length > 0 && (
+            <div style={{ marginTop: 12 }}>
+              <div style={{ fontWeight: 700, fontSize: "0.8rem", marginBottom: 5 }}>反思问题</div>
+              {competencyDebrief.reflection_prompts.map((item, index) => <div key={index} style={{ fontSize: "0.75rem", marginBottom: 4 }}>· {item.question}</div>)}
+            </div>
+          )}
+          {(competencyDebrief.transfer_plan || []).length > 0 && (
+            <div style={{ marginTop: 12 }}>
+              <div style={{ fontWeight: 700, fontSize: "0.8rem", marginBottom: 5 }}>跨病例迁移计划</div>
+              {competencyDebrief.transfer_plan.map((item, index) => (
+                <div key={index} style={{ padding: "8px 0", borderBottom: "1px solid #f1f5f9", fontSize: "0.75rem" }}>
+                  <strong>{item.focus}：</strong>{item.practice_action}
+                  <div style={{ color: "#64748b", marginTop: 2 }}>达标证据：{item.success_evidence}</div>
+                </div>
+              ))}
+            </div>
+          )}
+          {competencyDebrief.interpretation_note && <div style={{ marginTop: 10, fontSize: "0.72rem", color: "#64748b" }}>{competencyDebrief.interpretation_note}</div>}
         </Card>
       )}
 
@@ -441,13 +705,21 @@ export default function TriageRecordDetail({ user, onLogout }) {
           {missedItems.length > 0 && (
             <div style={{ marginBottom: 10 }}>
               <div style={{ fontWeight: 700, fontSize: "0.8rem", color: "#d97706" }}>✗ 遗漏项</div>
-              {missedItems.slice(0, 8).map((m, i) => <div key={i} style={{ fontSize: "0.75rem" }}>· {m}</div>)}
+              {missedItems.map((m, i) => <div key={i} style={{ fontSize: "0.75rem" }}>· {m}</div>)}
             </div>
           )}
-          {remediation.length > 0 && (
-
+          {missedItems.length === 0 && (
+            <div style={{ marginBottom: 10, padding: 8, background: "#f8fafc", border: "1px solid #e5e7eb", borderRadius: 6, fontSize: "0.75rem", color: "#475569" }}>
+              暂未从本次记录中识别出明确遗漏项；如需进一步复盘，请展开“分项评分”和“评分证据明细”查看每个评分点。
+            </div>
+          )}
+          {remediation.length > 0 ? (
             <div style={{ padding: 8, background: "#f0fdf4", borderRadius: 6, fontSize: "0.78rem" }}>
               <b>📝 补训建议：</b>{remediation.join("；")}
+            </div>
+          ) : (
+            <div style={{ padding: 8, background: "#f0fdf4", borderRadius: 6, fontSize: "0.78rem", color: "#166534" }}>
+              <b>📝 补训建议：</b>继续结合分项评分复盘问诊、生命体征、风险识别和处置记录的完整性。
             </div>
           )}
           {score.feedback.safety_critical_errors?.length > 0 && (
@@ -484,6 +756,34 @@ export default function TriageRecordDetail({ user, onLogout }) {
               </div>
             ))}
           </div>
+        </Card>
+      )}
+      {canSeeDetailedFeedback && (
+        <Card title="原始操作记录" style={{ marginTop: 16 }}>
+          {rawActions.length > 0 ? (
+            <div style={{ overflowX: "auto" }}>
+              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.76rem" }}>
+                <thead>
+                  <tr style={{ background: "#f8fafc", color: "#475569" }}>
+                    <th style={{ textAlign: "left", padding: 8, borderBottom: "1px solid #e5e7eb", width: 120 }}>时间</th>
+                    <th style={{ textAlign: "left", padding: 8, borderBottom: "1px solid #e5e7eb", width: 140 }}>操作类型</th>
+                    <th style={{ textAlign: "left", padding: 8, borderBottom: "1px solid #e5e7eb" }}>操作内容</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rawActions.map((action, i) => (
+                    <tr key={`${action.action_type || "action"}-${i}`}>
+                      <td style={{ padding: 8, borderBottom: "1px solid #f3f4f6", color: "#64748b" }}>{formatActionTime(action)}</td>
+                      <td style={{ padding: 8, borderBottom: "1px solid #f3f4f6", fontWeight: 600 }}>{ACTION_LABELS[action.action_type] || action.action_type || "操作"}</td>
+                      <td style={{ padding: 8, borderBottom: "1px solid #f3f4f6", color: "#374151" }}>{formatActionPayload(action.payload || action.detail)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <div style={{ color: "#64748b", fontSize: "0.8rem" }}>暂无原始操作记录。</div>
+          )}
         </Card>
       )}
     </Layout>

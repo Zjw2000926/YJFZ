@@ -54,7 +54,7 @@
         "末次月经",
         "和孕周"
       ],
-      "answer": "“我怀孕了，肚子痛，还有出血。”"
+      "answer": "末次月经差不多两个月前了，自己算着怀了七周左右。"
     },
     {
       "id": "q_002",
@@ -64,7 +64,7 @@
         "颜色和是",
         "否增多"
       ],
-      "answer": "“我怀孕了，肚子痛，还有出血。”"
+      "answer": "量不算多，护垫上一点暗红的血，就是好像比刚发现时多了点。"
     },
     {
       "id": "q_003",
@@ -74,7 +74,7 @@
         "性质和是",
         "否加重"
       ],
-      "answer": "“我怀孕了，肚子痛，还有出血。”"
+      "answer": "小肚子这里一阵一阵坠着疼，感觉越来越厉害。"
     },
     {
       "id": "q_004",
@@ -94,7 +94,7 @@
         "盆腔炎或",
         "妇科手术"
       ],
-      "answer": "孕妇"
+      "answer": "没得过宫外孕，也没流过产，妇科手术从来没做过。"
     },
     {
       "id": "q_006",
@@ -103,7 +103,7 @@
         "已确认宫",
         "内妊娠"
       ],
-      "answer": "“我怀孕了，肚子痛，还有出血。”"
+      "answer": "就自己用试纸测出来的，还没来得及上医院做B超。"
     },
     {
       "id": "chief_complaint",
@@ -401,7 +401,7 @@
     {
       "code": "CRITICAL_FAIL_005",
       "condition": "student_level_lower_than_minimum_safe_level",
-      "message": "安排绿区候 诊",
+      "message": "安排绿区候诊",
       "critical_fail": true,
       "score_cap": 59
     }
@@ -420,7 +420,7 @@
           "ask_menstrual_pregnancy"
         ],
         "answer_facts": [
-          "这个我说不太清楚。"
+          "末次月经差不多两个月前了，自己算着怀了七周左右。"
         ],
         "is_required": true,
         "score_tags": [
@@ -435,7 +435,7 @@
           "ask_bleeding"
         ],
         "answer_facts": [
-          "这个我说不太清楚。"
+          "量不算多，护垫上一点暗红的血，就是好像比刚发现时多了点。"
         ],
         "is_required": true,
         "score_tags": [
@@ -450,7 +450,7 @@
           "ask_pain_location"
         ],
         "answer_facts": [
-          "就在这一块疼。"
+          "小肚子这里一阵一阵坠着疼，感觉越来越厉害。"
         ],
         "is_required": true,
         "score_tags": [
@@ -465,7 +465,7 @@
           "ask_consciousness"
         ],
         "answer_facts": [
-          "意识清楚。"
+          "来的路上晕了一阵，眼前发黑差点站不住，肩膀倒不疼。"
         ],
         "is_required": true,
         "score_tags": [
@@ -480,7 +480,7 @@
           "ask_past_history"
         ],
         "answer_facts": [
-          "孕妇"
+          "没得过宫外孕，也没流过产，妇科手术从来没做过。"
         ],
         "is_required": true,
         "score_tags": [
@@ -495,7 +495,7 @@
           "ask_menstrual_pregnancy"
         ],
         "answer_facts": [
-          "这个我说不太清楚。"
+          "就自己用试纸测出来的，还没来得及上医院做B超。"
         ],
         "is_required": true,
         "score_tags": [
@@ -1000,9 +1000,6 @@
       "孕早期腹痛出血分诊",
       "妇产急症隐私沟通",
       "动态血压复评",
-      "十二",
-      "输出限制 不写治疗处方",
-      "不写药物剂量",
       "不写成医生诊断题",
       "不让虚拟患者一开始暴露所有关键信息",
       "不省略评分细则",
@@ -1035,7 +1032,7 @@
     "未评估阴道流血量",
     "未测血压和心率",
     "未通知医生",
-    "安排绿区候 诊",
+    "安排绿区候诊",
     "绿区为一票否决"
   ],
   "clinical_information": {
@@ -1062,7 +1059,7 @@
     "reassessment_interval": "不普通候诊；流程等待5–10分钟复评，血压下降、晕厥、出血增多立即升级",
     "isolation_or_ppe": "不需要隔离，按标准防护；涉及阴道流血需注意血液体液防护和隐私保护",
     "violence_self_harm_risk": "否；存在晕厥、出血和跌倒风险",
-    "triage_basis": "该病例应分为Ⅱ级。孕早期腹痛伴阴道流血、头晕、HR 112次/分和BP 100/64 mmHg，提示妇产相关高危腹 痛/出血风险。当前无休克、无意识障碍、无大量外出血，因此初始不属Ⅰ级；但不能分为Ⅲ级或Ⅳ级普通候 诊，因为孕早期腹痛合并出血和循环边缘表现需优先评估。若血压下降、晕厥或出血明显增多，应升级Ⅰ级。"
+    "triage_basis": "该病例应分为Ⅱ级。孕早期腹痛伴阴道流血、头晕、HR 112次/分和BP 100/64 mmHg，提示妇产相关高危腹痛/出血风险。当前无休克、无意识障碍、无大量外出血，因此初始不属Ⅰ级；但不能分为Ⅲ级或Ⅳ级普通候诊，因为孕早期腹痛合并出血和循环边缘表现需优先评估。若血压下降、晕厥或出血明显增多，应升级Ⅰ级。"
   },
   "standard_actions": {
     "immediate_actions": [
@@ -1147,7 +1144,8 @@
         "scheduled_minute": 5,
         "event_description": "头晕加重，HR 122次/分，BP 92/58 mmHg，面色更白。",
         "visible_to_student": true,
-        "student_prompt": "请关注患者病情变化"
+        "student_prompt": "请关注患者病情变化",
+        "patient_state_id": "T5_event_1"
       },
       {
         "event_id": "event_002",
@@ -1164,7 +1162,8 @@
         "scheduled_minute": 10,
         "event_description": "短暂近晕厥，BP 82/50 mmHg，皮肤湿冷，出血量增多。",
         "visible_to_student": true,
-        "student_prompt": "请关注患者病情变化"
+        "student_prompt": "请关注患者病情变化",
+        "patient_state_id": "T10_event_2"
       }
     ],
     "reassessment_required_items": [

@@ -12,6 +12,7 @@ from services.feedback_evidence import (
     filter_missed_measurements,
     filter_missed_red_flags,
     filter_missed_slots,
+    normalize_feedback_text,
 )
 
 RUBRIC_DIMENSIONS = [
@@ -139,9 +140,8 @@ def score_triage_real_rubric(record, case_data):
 
 def _as_list(value):
     if value is None: return []
-    if isinstance(value, list): return value
-    if isinstance(value, str): return [value]
-    return [str(value)]
+    raw = value if isinstance(value, list) else [value]
+    return [text for item in raw if (text := normalize_feedback_text(item))]
 
 def _build_expert_feedback(record, case_data, total, effective, severe, critical_failures, rd, ev):
     """P0-11 + P0-G: 专家型教学反馈"""
@@ -154,17 +154,16 @@ def _build_expert_feedback(record, case_data, total, effective, severe, critical
     correct = _as_list(fb.get("correct_points"))
     risks = _as_list(fb.get("risk_if_missed"))
     key_rf = _as_list(fb.get("key_red_flag")) or red_flags[:3]
-    reason = fb.get("reason_for_triage_level", "") or ""
-    logic = fb.get("correct_triage_logic", "") or ""
+    reason = normalize_feedback_text(fb.get("reason_for_triage_level", ""))
+    logic = normalize_feedback_text(fb.get("correct_triage_logic", ""))
     remediation = _as_list(fb.get("recommended_remediation"))
 
-    # Student-specific additions. Do not rely on slot IDs only: natural LLM
-    # patient replies can contain valid evidence even when the slot matcher did
-    # not append disclosed_slots.
-    missed_qs = filter_missed_slots(case_data, record, disclosed)[:5]
+    # Student-specific additions. Patient speech confirms case facts but cannot
+    # replace evidence that the learner actively asked, measured, or recorded.
+    missed_qs = filter_missed_slots(case_data, record, disclosed, include_patient=False)[:5]
     missed_ms = filter_missed_measurements(req_ms, record, measured)[:5]
-    missed_rf = filter_missed_red_flags(red_flags[:5], record, measured)[:3]
-    feedback_evidence = build_feedback_evidence(case_data, record, disclosed, measured)
+    missed_rf = filter_missed_red_flags(red_flags[:5], record, measured, include_patient=False)[:3]
+    feedback_evidence = build_feedback_evidence(case_data, record, disclosed, measured, include_patient=False)
 
     safety_errors = []
     if severe:

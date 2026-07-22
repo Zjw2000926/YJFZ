@@ -25,6 +25,46 @@ VITAL_ALIASES = {
 }
 
 NON_VITAL_MEASUREMENT_IDS = {"other_assessments", "history_items", "focused_history"}
+CONTINUOUS_MONITOR_ORDER = ("heart_rate", "respiratory_rate", "spo2", "blood_pressure")
+
+
+def _canonical_monitor_id(item_id: str) -> str | None:
+    normalized = str(item_id or "").strip().lower()
+    if normalized in {"heart_rate", "heart_rate_bpm", "pulse"}:
+        return "heart_rate"
+    if normalized in {"respiratory_rate", "respiratory_rate_bpm"}:
+        return "respiratory_rate"
+    if normalized in {"spo2", "spo2_percent"}:
+        return "spo2"
+    if normalized in {
+        "blood_pressure", "blood_pressure_systolic", "blood_pressure_diastolic",
+        "systolic_bp_mmhg", "diastolic_bp_mmhg",
+    }:
+        return "blood_pressure"
+    return None
+
+DEFAULT_VITAL_DISPLAY = {
+    "temperature": ("体温", "℃"),
+    "temperature_c": ("体温", "℃"),
+    "heart_rate": ("心率", "次/分"),
+    "heart_rate_bpm": ("心率", "次/分"),
+    "pulse": ("脉搏", "次/分"),
+    "respiratory_rate": ("呼吸频率", "次/分"),
+    "respiratory_rate_bpm": ("呼吸频率", "次/分"),
+    "spo2": ("SpO₂", "%"),
+    "spo2_percent": ("SpO₂", "%"),
+    "blood_pressure": ("血压", "mmHg"),
+    "pain_score": ("疼痛评分", "分"),
+    "nrs": ("疼痛评分", "分"),
+    "consciousness": ("意识状态", ""),
+    "mental_status": ("意识状态", ""),
+    "gcs": ("GCS", "分"),
+    "gcs_score": ("GCS", "分"),
+    "blood_glucose": ("血糖", "mmol/L"),
+    "blood_glucose_mmol_l": ("血糖", "mmol/L"),
+    "skin_perfusion": ("皮肤灌注", ""),
+    "mews": ("MEWS评分", "分"),
+}
 
 
 def measure_multiple_vital_signs(record: dict[str, Any], case_data: dict[str, Any], item_ids: list[str]) -> list[dict[str, Any]]:
@@ -36,14 +76,18 @@ def measure_multiple_vital_signs(record: dict[str, Any], case_data: dict[str, An
     for item_id in item_ids:
         if item_id in NON_VITAL_MEASUREMENT_IDS:
             continue
-        value = measure_vital_sign(item_id, current_vitals)
+        value = _state_specific_qualitative_value(record, case_data, item_id)
+        if value is None:
+            value = measure_vital_sign(item_id, current_vitals)
         if value is None:
             value = _fallback_required_measurement(case_data, item_id)
         interpretation = explain_vital_sign_abnormality(item_id, value)
-        unit = unit_map.get(item_id, "")
+        default_label, default_unit = DEFAULT_VITAL_DISPLAY.get(item_id, (item_id, ""))
+        label = label_map.get(item_id) or default_label
+        unit = unit_map.get(item_id) or default_unit
         measurements.append({
             "id": item_id,
-            "label": label_map.get(item_id, item_id),
+            "label": label,
             "value": value if value is not None else "--",
             "unit": unit,
             "display_value": f"{value}{unit}" if value is not None else "--",
@@ -51,6 +95,45 @@ def measure_multiple_vital_signs(record: dict[str, Any], case_data: dict[str, An
             "interpretation": interpretation["message"],
         })
     return measurements
+
+
+def _state_specific_qualitative_value(
+    record: dict[str, Any],
+    case_data: dict[str, Any],
+    item_id: str,
+) -> Any:
+    if item_id != "skin_perfusion":
+        return None
+    minute = int((record.get("timeline_state") or {}).get("current_simulated_minute") or 0)
+    if minute <= 0:
+        return None
+    states = sorted(
+        [item for item in case_data.get("patient_states") or [] if isinstance(item, dict)],
+        key=lambda item: int(item.get("time_minute") or 0),
+    )
+    current_state = next(
+        (item for item in reversed(states) if int(item.get("time_minute") or 0) <= minute),
+        None,
+    )
+    if not current_state:
+        return None
+    explicit = (current_state.get("vital_signs") or {}).get("skin_perfusion")
+    if explicit not in (None, ""):
+        return explicit
+
+    from services.patient_visual_service import build_patient_visual_state
+
+    visual = build_patient_visual_state(case_data, current_state, minute)
+    parts: list[str] = []
+    if visual.get("skin") == "cyanotic":
+        parts.append("口唇或皮肤颜色异常")
+    elif visual.get("skin") == "pale":
+        parts.append("面色苍白")
+    if visual.get("perspiration") == "marked":
+        parts.append("明显汗湿")
+    elif visual.get("perspiration") == "mild":
+        parts.append("可见出汗")
+    return "，".join(parts) or None
 
 
 def measure_vital_sign(item_id: str, vital_signs: dict[str, Any]) -> Any:
@@ -73,6 +156,39 @@ def get_required_vital_signs_for_current_state(record: dict[str, Any], case_data
     return [m.get("id") for m in case_data.get("required_measurements", []) if m.get("id")]
 
 
+def get_continuous_monitor_measurements(record: dict[str, Any], case_data: dict[str, Any]) -> list[dict[str, Any]]:
+    """Read current connected monitor channels without logging a student measurement.
+
+    A channel becomes eligible only after the learner has measured it at least
+    once and has recorded continuous monitoring as part of the disposition.
+    These snapshots therefore update the display without satisfying reassessment
+    or vital-measurement scoring requirements.
+    """
+    state = record.get("timeline_state") or {}
+    if not state.get("continuous_monitoring_active"):
+        return []
+
+    connected: set[str] = set()
+    for entry in record.get("vital_measurement_log") or []:
+        for item_id in entry.get("measurement_ids") or []:
+            canonical = _canonical_monitor_id(item_id)
+            if canonical:
+                connected.add(canonical)
+
+    item_ids = [item_id for item_id in CONTINUOUS_MONITOR_ORDER if item_id in connected]
+    if not item_ids:
+        return []
+
+    measurements = measure_multiple_vital_signs(record, case_data, item_ids)
+    # Do not return teaching interpretation text through the passive monitor.
+    visible_keys = {"id", "label", "value", "unit", "display_value"}
+    return [
+        {key: value for key, value in measurement.items() if key in visible_keys}
+        for measurement in measurements
+        if measurement.get("value") not in (None, "", "--")
+    ]
+
+
 def detect_abnormal_vitals(measurements: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return [m for m in measurements if m.get("is_abnormal")]
 
@@ -82,13 +198,13 @@ def explain_vital_sign_abnormality(item_id: str, value: Any) -> dict[str, Any]:
     is_abnormal = False
     message = ""
 
-    if item_id in {"heart_rate", "heart_rate_bpm"} and numeric is not None and (numeric >= 120 or numeric < 50):
+    if item_id in {"heart_rate", "heart_rate_bpm"} and numeric is not None and (numeric >= 100 or numeric < 50):
         is_abnormal = True
-        message = "心率明显异常，提示循环代偿或病情加重风险，需要结合症状变化复评。"
-    elif item_id in {"respiratory_rate", "respiratory_rate_bpm"} and numeric is not None and (numeric >= 24 or numeric < 10):
+        message = "心率增快，提示疼痛、缺氧、循环代偿或病情加重风险，需要结合症状变化复评。"
+    elif item_id in {"respiratory_rate", "respiratory_rate_bpm"} and numeric is not None and (numeric >= 22 or numeric < 10):
         is_abnormal = True
         message = "呼吸频率异常，提示病情风险升高，需要结合SpO₂和意识状态判断紧急程度。"
-    elif item_id in {"spo2", "spo2_percent"} and numeric is not None and numeric < 94:
+    elif item_id in {"spo2", "spo2_percent"} and numeric is not None and numeric < 95:
         is_abnormal = True
         message = "SpO₂偏低，属于重要客观危险信号，应提高分诊警觉。"
     elif item_id in {"temperature", "temperature_c"} and numeric is not None and numeric >= 38.0:

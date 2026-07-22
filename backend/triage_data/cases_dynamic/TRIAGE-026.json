@@ -40,7 +40,7 @@
       "完成疼痛、负重能力、畸形、末梢循环、感觉运动和跌倒风险评估",
       "30–60分钟内复评疼痛、肿胀、负重能力和神经血管状态",
       "疼痛肿胀加重但循环正常可升级Ⅲ级或加强观察",
-      "出现麻木、苍白、发凉、脉搏减弱或再充盈延长应升 级Ⅱ级",
+      "出现麻木、苍白、发凉、脉搏减弱或再充盈延长应升级Ⅱ级",
       "不需要隔离",
       "防跌倒"
     ],
@@ -57,7 +57,7 @@
         "受伤时间",
         "和机制"
       ],
-      "answer": "“打球崴脚了，能走，就是有点肿痛。”"
+      "answer": "一个来钟头前打球落地崴的，当时就疼了。"
     },
     {
       "id": "q_002",
@@ -65,7 +65,7 @@
       "keywords": [
         "能负重行"
       ],
-      "answer": "“打球崴脚了，能走，就是有点肿痛。”"
+      "answer": "能踩地，一瘸一拐自己走过来的。"
     },
     {
       "id": "q_003",
@@ -84,7 +84,7 @@
         "听到响声",
         "或明显畸"
       ],
-      "answer": "“打球崴脚了，能走，就是有点肿痛。”"
+      "answer": "崴的时候没听见咔嚓声，脚脖子肿了点，没看出变形。"
     },
     {
       "id": "q_005",
@@ -95,7 +95,7 @@
         "或足趾活",
         "动异常"
       ],
-      "answer": "“打球崴脚了，能走，就是有点肿痛。”"
+      "answer": "脚趾头能动，不麻，摸着也不凉。"
     },
     {
       "id": "q_006",
@@ -105,7 +105,7 @@
         "位损伤或",
         "头部撞击"
       ],
-      "answer": "“打球崴脚了，能走，就是有点肿痛。”"
+      "answer": "就崴了脚，别处没伤着，头没磕。"
     },
     {
       "id": "chief_complaint",
@@ -420,7 +420,7 @@
           "ask_onset_time"
         ],
         "answer_facts": [
-          "刚才开始的，大概十来分钟。"
+          "一个来钟头前打球落地崴的，当时就疼了。"
         ],
         "is_required": true,
         "score_tags": [
@@ -435,7 +435,7 @@
           "ask_chief_complaint"
         ],
         "answer_facts": [
-          "这个我说不太清楚。"
+          "能踩地，一瘸一拐自己走过来的。"
         ],
         "is_required": true,
         "score_tags": [
@@ -465,7 +465,7 @@
           "ask_chief_complaint"
         ],
         "answer_facts": [
-          "这个我说不太清楚。"
+          "崴的时候没听见咔嚓声，脚脖子肿了点，没看出变形。"
         ],
         "is_required": true,
         "score_tags": [
@@ -480,7 +480,7 @@
           "ask_self_care"
         ],
         "answer_facts": [
-          "这个我说不太清楚。"
+          "脚趾头能动，不麻，摸着也不凉。"
         ],
         "is_required": true,
         "score_tags": [
@@ -495,7 +495,7 @@
           "ask_pain_location"
         ],
         "answer_facts": [
-          "篮球扭伤右踝"
+          "就崴了脚，别处没伤着，头没磕。"
         ],
         "is_required": true,
         "score_tags": [
@@ -885,7 +885,7 @@
             "critical_fail": false
           },
           {
-            "criterion": "第二次神经血管异常后升 级Ⅱ级",
+            "criterion": "第二次神经血管异常后升级Ⅱ级",
             "score": 6,
             "critical_fail": false
           },
@@ -1001,9 +1001,6 @@
       "踝扭伤分诊",
       "末梢循环评估",
       "动态升级条件",
-      "十二",
-      "输出限制 不写治疗处方",
-      "不写药物剂量",
       "不写成医生诊断题",
       "不让虚拟患者一开始暴露所有关键信息",
       "不省略评分细则",
@@ -1075,7 +1072,7 @@
       "完成疼痛、负重能力、畸形、末梢循环、感觉运动和跌倒风险评估",
       "30–60分钟内复评疼痛、肿胀、负重能力和神经血管状态",
       "疼痛肿胀加重但循环正常可升级Ⅲ级或加强观察",
-      "出现麻木、苍白、发凉、脉搏减弱或再充盈延长应升 级Ⅱ级",
+      "出现麻木、苍白、发凉、脉搏减弱或再充盈延长应升级Ⅱ级",
       "不需要隔离",
       "防跌倒"
     ],
@@ -1147,7 +1144,8 @@
         "event_description": "肿胀增加，疼痛6/10，仍可短距离负重，足趾颜色和温度正常。",
         "visible_to_student": true,
         "student_prompt": "请关注患者病情变化",
-        "severe_error_code": "NO_REASSESS_AFTER_WORSENING"
+        "severe_error_code": "NO_REASSESS_AFTER_WORSENING",
+        "patient_state_id": "T35_event_1"
       },
       {
         "event_id": "event_002",
@@ -1162,7 +1160,8 @@
         "event_description": "不能继续负重，足趾麻木，足背颜色稍苍白，毛细血管再充盈约4秒，足背动脉 搏动较弱。",
         "visible_to_student": true,
         "student_prompt": "请关注患者病情变化",
-        "severe_error_code": "NO_REASSESS_AFTER_WORSENING"
+        "severe_error_code": "NO_REASSESS_AFTER_WORSENING",
+        "patient_state_id": "T60_event_2"
       }
     ],
     "reassessment_required_items": [

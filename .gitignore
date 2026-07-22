@@ -7,10 +7,16 @@ backend/*.db-wal
 backend/*.db-shm
 backend/triage_data/records/
 backend/triage_data/records/*.json
+backend/runtime_triage_data/
+backend/triage_data/archive/runtime_cleanup_*/
 backend/triage_data/*_events.json
+backend/triage_data/ai_events.json
+backend/triage_data/assignment_attempts.json
 backend/triage_data/learning_paths.json
 backend/triage_data/cohorts.json
 backend/triage_data/tasks.json
+backend/triage_data/teacher_reviews.json
+backend/triage_data/voice_events.json
 backend/triage_data/case_reviews.json
 backend/triage_data/case_versions.json
 backend/triage_data/safety_audits.json
@@ -22,6 +28,11 @@ backend-dev*.log
 frontend-dev*.log
 backend/uvicorn_*.log
 backend/triage_data/debug_*.html
+*.log
+
+# Local AI generation sources and visual QA working files
+output/
+tmp/
 
 # Frontend build and dependencies
 frontend/dist/

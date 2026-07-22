@@ -55,7 +55,7 @@
         "发热时间",
         "和最高体"
       ],
-      "answer": "“嗓子痛、鼻塞，有点低烧。”"
+      "answer": "昨天下午开始的，量过最高三十七度八。"
     },
     {
       "id": "q_002",
@@ -65,7 +65,7 @@
         "咳痰",
         "气促"
       ],
-      "answer": "根据病例资料回答。"
+      "answer": "主要是嗓子痛、鼻塞和低烧，没有明显喘不上气，也没有胸痛或咯血。"
     },
     {
       "id": "q_003",
@@ -75,7 +75,7 @@
         "咯血",
         "不能平卧"
       ],
-      "answer": "“嗓子痛、鼻塞，有点低烧。”"
+      "answer": "胸口不疼，没咳过血，晚上躺着睡觉没影响。"
     },
     {
       "id": "q_004",
@@ -85,7 +85,7 @@
         "免疫低下",
         "孕产状态"
       ],
-      "answer": "普通成人"
+      "answer": "身体一直好，没慢性病，没怀孕，也不吃什么药。"
     },
     {
       "id": "q_005",
@@ -96,7 +96,7 @@
         "者或有聚",
         "集性发病"
       ],
-      "answer": "根据病例资料回答。"
+      "answer": "办公室有同事感冒，前两天还挨着坐的。"
     },
     {
       "id": "q_006",
@@ -416,7 +416,7 @@
           "ask_onset_time"
         ],
         "answer_facts": [
-          "刚才开始的，大概十来分钟。"
+          "昨天下午开始的，量过最高三十七度八。"
         ],
         "is_required": true,
         "score_tags": [
@@ -446,7 +446,7 @@
           "ask_chief_complaint"
         ],
         "answer_facts": [
-          "这个我说不太清楚。"
+          "胸口不疼，没咳过血，晚上躺着睡觉没影响。"
         ],
         "is_required": true,
         "score_tags": [
@@ -461,7 +461,7 @@
           "ask_past_history"
         ],
         "answer_facts": [
-          "普通成人"
+          "身体一直好，没慢性病，没怀孕，也不吃什么药。"
         ],
         "is_required": true,
         "score_tags": [
@@ -476,7 +476,7 @@
           "ask_breathing"
         ],
         "answer_facts": [
-          "按压和活动时更痛，安静不动稍好。"
+          "办公室有同事感冒，前两天还挨着坐的。"
         ],
         "is_required": true,
         "score_tags": [
@@ -1043,7 +1043,8 @@
         "event_description": "体温升至38.6℃，咳嗽增多，但仍无气促，SpO₂ 98%。",
         "visible_to_student": true,
         "student_prompt": "请关注患者病情变化",
-        "severe_error_code": "NO_REASSESS_AFTER_WORSENING"
+        "severe_error_code": "NO_REASSESS_AFTER_WORSENING",
+        "patient_state_id": "T40_event_1"
       },
       {
         "event_id": "event_002",
@@ -1061,7 +1062,8 @@
         "event_description": "活动后轻度气促，SpO₂ 95%，RR 22次/分。",
         "visible_to_student": true,
         "student_prompt": "请关注患者病情变化",
-        "severe_error_code": "NO_REASSESS_AFTER_WORSENING"
+        "severe_error_code": "NO_REASSESS_AFTER_WORSENING",
+        "patient_state_id": "T60_event_2"
       }
     ],
     "reassessment_required_items": [

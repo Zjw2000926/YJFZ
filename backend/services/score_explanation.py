@@ -8,20 +8,27 @@ completed while the dimension still loses points.
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from services.case_types import is_dynamic_case
 from services.feedback_evidence import (
+    build_feedback_evidence,
     canonical_measurement,
+    collect_case_red_flags,
+    collect_record_text,
     covered_slot_groups,
     detect_record_groups,
+    filter_missed_red_flags,
     filter_missed_slots,
 )
 from services.report_generator import event_indicates_deterioration, record_has_triggered_deterioration, student_recognized_deterioration
+from services.triage_reassessment import has_reassessment_evidence, has_symptom_reassessment_evidence
 from services.triage_rules.models import LEVEL_RANK
+from services.triage_follow_up import selected_reassessment_interval
 
 
-SCORE_EXPLANATION_VERSION = "criteria_v4_dynamic_consistency"
+SCORE_EXPLANATION_VERSION = "criteria_v6_stage_scoped_evidence"
 
 VITAL_ALIASES = {
     "temperature": {"temperature", "temperature_c", "body_temperature", "temp"},
@@ -89,7 +96,10 @@ def enrich_score_result(record: dict[str, Any], case_data: dict[str, Any], resul
             "summary": _dimension_summary(name, score, max_score, criteria),
             "criteria": criteria,
             "deduction_reasons": [c["deduction_reason"] for c in criteria if c.get("deduction_reason")],
-            "evidence": [c["evidence"] for c in criteria if c.get("evidence")],
+            "evidence": [
+                c["evidence"] for c in criteria
+                if c.get("evidence") and _as_number(c.get("score"), 0) > 0
+            ],
             "standard_basis": _dimension_basis(kind, context),
             "international_reference": _international_reference(kind),
             "improvement": _dimension_improvement(kind, criteria),
@@ -104,8 +114,92 @@ def enrich_score_result(record: dict[str, Any], case_data: dict[str, Any], resul
     result["criterion_scores"] = all_criteria
     result["score_explanation_version"] = SCORE_EXPLANATION_VERSION
     _recalculate_total_from_dimensions(result, enriched)
+    _merge_feedback_from_score_explanations(result, all_criteria, enriched)
     if result.get("timeline_report"):
         result["timeline_report"]["score_breakdown"] = enriched
+    return result
+
+
+def _merge_feedback_from_score_explanations(
+    result: dict[str, Any],
+    criteria: list[dict[str, Any]],
+    dimensions: dict[str, Any],
+) -> None:
+    """Keep the expert feedback section aligned with detailed score deductions."""
+    feedback = result.setdefault("feedback", {})
+    if not isinstance(feedback, dict):
+        return
+
+    missed: list[str] = []
+    improvements: list[str] = []
+    correct_points: list[str] = []
+    for item in criteria or []:
+        score = _as_number(item.get("score"), 0)
+        max_score = _as_number(item.get("max") or item.get("max_score"), 0)
+        has_loss = max_score > 0 and score < max_score
+        reason = item.get("deduction_reason") or item.get("missed_reason")
+        label = item.get("label") or item.get("id") or item.get("dimension")
+        if max_score > 0 and score >= max_score - 0.01 and label:
+            evidence = str(item.get("evidence") or "").strip()
+            correct_points.append(f"{label}：{evidence}" if evidence else str(label))
+        if has_loss and reason:
+            missed.append(f"{label}: {reason}" if label else str(reason))
+        elif item.get("status") == "missed" and label:
+            missed.append(str(label))
+        improvement = item.get("improvement") or item.get("teaching_point")
+        if has_loss and improvement:
+            improvements.append(str(improvement))
+
+    strengths: list[str] = []
+    weaknesses: list[str] = []
+    for name, dimension in (dimensions or {}).items():
+        score = _as_number(dimension.get("score"), 0)
+        maximum = _as_number(dimension.get("max"), 0)
+        ratio = score / maximum if maximum else 0
+        if ratio >= 0.85:
+            strengths.append(f"{name}：{score:g}/{maximum:g}")
+        if score < maximum - 0.01:
+            reasons = dimension.get("deduction_reasons") or []
+            suffix = f"，{reasons[0]}" if reasons else ""
+            weaknesses.append(f"{name}：{score:g}/{maximum:g}{suffix}")
+
+    feedback["correct_points"] = _unique_texts(correct_points)[:12]
+    feedback["strengths"] = _unique_texts(strengths)[:10]
+    feedback["weaknesses"] = _unique_texts(weaknesses)[:10]
+    feedback["missed_content"] = _unique_texts(missed)[:12]
+    feedback["recommended_remediation"] = _unique_texts(improvements)[:8]
+
+    timeline_report = result.get("timeline_report")
+    if isinstance(timeline_report, dict):
+        timeline_report["correct_points"] = feedback["correct_points"]
+        serious = (timeline_report.get("serious_error_summary") or {}).get("serious_error_reasons") or []
+        timeline_report["incorrect_points"] = _unique_texts([*serious, *feedback["missed_content"]])
+        timeline_report["improvement_suggestions"] = feedback["recommended_remediation"]
+        timeline_report["recommended_training"] = feedback["recommended_remediation"]
+
+
+def _as_list(value: Any) -> list[Any]:
+    if value is None or value == "":
+        return []
+    if isinstance(value, list):
+        return value
+    if isinstance(value, tuple):
+        return list(value)
+    return [value]
+
+
+def _unique_texts(items: list[Any]) -> list[str]:
+    result = []
+    seen = set()
+    for item in items or []:
+        text = str(item or "").strip()
+        if not text:
+            continue
+        key = " ".join(text.split())
+        if key in seen:
+            continue
+        seen.add(key)
+        result.append(text)
     return result
 
 
@@ -128,12 +222,10 @@ def _reconcile_criteria_scores(criteria: list[dict[str, Any]], max_score: float)
         if new_score <= 0:
             updated["status"] = "missed"
             updated["met"] = False
-        elif new_score < new_max * 0.8:
+        elif new_score < new_max - 0.01:
             updated["status"] = "partial"
-        elif updated.get("met"):
-            updated["status"] = "complete"
         else:
-            updated["status"] = "partial"
+            updated["status"] = "complete"
         reconciled.append(updated)
     return reconciled
 
@@ -161,6 +253,102 @@ def _recalculate_total_from_dimensions(result: dict[str, Any], enriched: dict[st
         result["timeline_report"]["passed"] = result["pass_status"] != "fail"
 
 
+def _event_timestamp(item: dict[str, Any]) -> str:
+    for key in ("recorded_at", "timestamp", "measured_at", "created_at"):
+        value = item.get(key)
+        if value:
+            return str(value)
+    return ""
+
+
+def _belongs_to_initial_stage(item: dict[str, Any], init_decision: dict[str, Any] | None) -> bool:
+    if not init_decision:
+        return True
+    init_minute = _action_minute(init_decision)
+    item_minute = _action_minute(item)
+    if item_minute < init_minute:
+        return True
+    if item_minute > init_minute:
+        return False
+    init_timestamp = _event_timestamp(init_decision)
+    item_timestamp = _event_timestamp(item)
+    if init_timestamp and item_timestamp:
+        return item_timestamp <= init_timestamp
+    return True
+
+
+def _initial_record_snapshot(
+    record: dict[str, Any],
+    init_decision: dict[str, Any] | None,
+) -> dict[str, Any]:
+    """Create a learner-evidence snapshot ending at the initial decision."""
+    if not init_decision:
+        return dict(record)
+
+    messages = [
+        item for item in record.get("messages") or []
+        if item.get("role") in {"student", "user", "nurse"}
+        and _belongs_to_initial_stage(item, init_decision)
+    ]
+    student_actions = [
+        item for item in record.get("student_actions") or []
+        if _belongs_to_initial_stage(item, init_decision)
+    ]
+    legacy_actions = [
+        item for item in record.get("actions") or []
+        if _belongs_to_initial_stage(item, init_decision)
+    ]
+    intent_events = [
+        item for item in record.get("intent_events") or []
+        if _belongs_to_initial_stage(item, init_decision)
+    ]
+    vital_log = [
+        item for item in record.get("vital_measurement_log") or []
+        if _belongs_to_initial_stage(item, init_decision)
+    ]
+
+    disclosed: list[str] = []
+    for event in intent_events:
+        slot = event.get("slot") or event.get("slot_id")
+        if slot and str(slot) not in disclosed:
+            disclosed.append(str(slot))
+    for action in student_actions:
+        detail = action.get("detail") if isinstance(action.get("detail"), dict) else {}
+        for slot in detail.get("matched_slots") or []:
+            if slot and str(slot) not in disclosed:
+                disclosed.append(str(slot))
+
+    measured: set[str] = set()
+    for log in vital_log:
+        measured.update(str(item) for item in (log.get("measurement_ids") or log.get("canonical_items") or []) if item)
+    for action in [*student_actions, *legacy_actions]:
+        detail = action.get("detail") if isinstance(action.get("detail"), dict) else {}
+        payload = action.get("payload") if isinstance(action.get("payload"), dict) else {}
+        measured.update(str(item) for item in (detail.get("measurement_ids") or detail.get("ids") or []) if item)
+        measured.update(str(item) for item in (payload.get("measurement_ids") or payload.get("ids") or []) if item)
+
+    observed_items: set[str] = set()
+    for action in student_actions:
+        detail = action.get("detail") if isinstance(action.get("detail"), dict) else {}
+        observed_items.update(str(item) for item in (detail.get("observation_ids") or []) if item)
+
+    initial_reason = str(init_decision.get("reason") or "")
+    initial_note = str(init_decision.get("note") or "")
+    return {
+        "messages": messages,
+        "student_actions": student_actions,
+        "actions": legacy_actions,
+        "intent_events": intent_events,
+        "vital_measurement_log": vital_log,
+        "disclosed_slots": disclosed,
+        "measured_vitals": sorted(measured),
+        "observed_items": sorted(observed_items),
+        "triage_reason": initial_reason,
+        "decision_reason": initial_reason,
+        "notes": [initial_note] if initial_note else [],
+    }
+
+
 def _build_context(record: dict[str, Any], case_data: dict[str, Any], rule_result: dict[str, Any]) -> dict[str, Any]:
     actions = record.get("student_actions") or []
     legacy_actions = record.get("actions") or []
@@ -178,12 +366,28 @@ def _build_context(record: dict[str, Any], case_data: dict[str, Any], rule_resul
     init_decision = next((d for d in triage_decisions if d.get("decision_type") == "initial"), None)
     reassessment_decisions = [d for d in triage_decisions if d.get("decision_type") == "reassessment"]
     final_decision = reassessment_decisions[-1] if reassessment_decisions else init_decision
+    initial_triage_reason = str((init_decision or {}).get("reason") or "")
+    if not initial_triage_reason and not reassessment_decisions:
+        initial_triage_reason = str(record.get("triage_reason") or record.get("decision_reason") or "")
+    initial_record = _initial_record_snapshot(record, init_decision)
+    initial_actions = initial_record.get("student_actions") or []
+    initial_action_types = {a.get("action_type") for a in initial_actions if a.get("action_type")}
+    initial_action_types.update(
+        a.get("action_type")
+        for a in initial_record.get("actions") or []
+        if a.get("action_type")
+    )
+    initial_measured = {str(item) for item in initial_record.get("measured_vitals") or [] if item}
+    initial_disclosed_slots = set(initial_record.get("disclosed_slots") or [])
     state = record.get("timeline_state") or {}
     required_measurements = _required_measurements(case_data)
     slots = case_data.get("dialogue_state_machine", {}).get("slots", []) or []
     disclosed_slots = set(record.get("disclosed_slots") or [])
     intent_events = record.get("intent_events") or []
-    question_count = len([m for m in record.get("messages") or [] if m.get("role") == "student"])
+    question_count = len([
+        m for m in initial_record.get("messages") or []
+        if m.get("role") in {"student", "user", "nurse"}
+    ])
     observed_items = set(record.get("observed_items") or [])
     vital_log = record.get("vital_measurement_log") or []
     notes = record.get("notes") or []
@@ -202,11 +406,17 @@ def _build_context(record: dict[str, Any], case_data: dict[str, Any], rule_resul
         "rule_result": rule_result,
         "actions": actions,
         "action_types": action_types,
+        "initial_record": initial_record,
+        "initial_actions": initial_actions,
+        "initial_action_types": initial_action_types,
         "measured": measured,
         "measured_canonical": _canonical_vitals(measured),
+        "initial_measured": initial_measured,
+        "initial_measured_canonical": _canonical_vitals(initial_measured),
         "required_measurements": required_measurements,
         "slots": slots,
         "disclosed_slots": disclosed_slots,
+        "initial_disclosed_slots": initial_disclosed_slots,
         "intent_events": intent_events,
         "question_count": question_count,
         "observed_items": observed_items,
@@ -221,6 +431,7 @@ def _build_context(record: dict[str, Any], case_data: dict[str, Any], rule_resul
         "deterioration": deterioration,
         "is_dynamic_case": is_dynamic_case(case_data),
         "triage_reason": str(triage_reason or ""),
+        "initial_triage_reason": initial_triage_reason,
         "recognized_deterioration": student_recognized_deterioration(record),
         "standard_initial_level": case_data.get("standard_initial_triage_level")
         or case_data.get("standard_answer", {}).get("triage_level"),
@@ -231,9 +442,19 @@ def _build_context(record: dict[str, Any], case_data: dict[str, Any], rule_resul
         "standard_final_area": case_data.get("standard_final_area")
         or case_data.get("standard_answer", {}).get("triage_zone"),
         "red_flags": _red_flags(case_data),
-        "history_groups": detect_record_groups(record),
-        "covered_slot_groups": covered_slot_groups(case_data, record, list(disclosed_slots)),
-        "missed_history_slots": filter_missed_slots(case_data, record, list(disclosed_slots)),
+        "history_groups": detect_record_groups(initial_record, include_patient=False, question_only=True),
+        "covered_slot_groups": covered_slot_groups(
+            case_data,
+            initial_record,
+            list(initial_disclosed_slots),
+            include_patient=False,
+        ),
+        "missed_history_slots": filter_missed_slots(
+            case_data,
+            initial_record,
+            list(initial_disclosed_slots),
+            include_patient=False,
+        ),
     }
 
 
@@ -264,8 +485,9 @@ def _build_dimension_criteria(kind: str, name: str, max_score: float, ctx: dict[
 
 
 def _first_look_criteria(max_score: float, ctx: dict[str, Any]) -> list[dict[str, Any]]:
-    observed = bool(ctx["observed_items"]) or "observe_patient" in ctx["action_types"]
-    measured_abc = bool(ctx["measured_canonical"].intersection({"consciousness", "respiratory_rate", "spo2", "blood_pressure"}))
+    initial_observed = set(ctx["initial_record"].get("observed_items") or [])
+    observed = bool(initial_observed) or "observe_patient" in ctx["initial_action_types"]
+    measured_abc = bool(ctx["initial_measured_canonical"].intersection({"consciousness", "respiratory_rate", "spo2", "blood_pressure"}))
     return [
         _criterion("appearance", "观察患者外观、痛苦表情和体位", max_score * 0.4, max_score * 0.4 if observed else 0, observed, "已记录第一眼观察", "未记录第一眼观察，无法证明已快速识别患者初始状态", "预检分诊首先要进行第一眼评估，识别是否存在立即威胁生命的表现。", "进入病例后先观察外观、意识、呼吸、皮肤灌注和明显痛苦表现。", "first_look"),
         _criterion("abc", "关注意识、呼吸、循环等立即风险", max_score * 0.35, max_score * 0.35 if measured_abc else 0, measured_abc, "已测量或记录意识/呼吸/循环相关项目", "未见意识、呼吸或循环风险相关评估证据", "ESI/ATS/CTAS均强调先识别复苏或高危患者。", "第一眼评估要覆盖意识、呼吸、循环和皮肤灌注。", "first_look"),
@@ -275,12 +497,8 @@ def _first_look_criteria(max_score: float, ctx: dict[str, Any]) -> list[dict[str
 
 def _history_criteria(max_score: float, ctx: dict[str, Any]) -> list[dict[str, Any]]:
     slots = ctx["slots"]
-    required_slots = [s for s in slots if s.get("is_required")]
-    slot_total = max(len(required_slots) or len(slots), 1)
     covered_group_map = ctx.get("covered_slot_groups") or {}
     groups = set(ctx.get("history_groups") or set()) | set(covered_group_map.keys())
-    covered_slot_labels = sorted({label for labels in covered_group_map.values() for label in labels})
-    slot_hits = len(covered_slot_labels)
 
     chief_items = [
         ("主诉/部位", "chief_complaint_location"),
@@ -292,7 +510,7 @@ def _history_criteria(max_score: float, ctx: dict[str, Any]) -> list[dict[str, A
     chief_ok = chief_score_ratio >= 0.8
 
     broad_items = [
-        ("伴随症状", "accompanying"),
+        ("伴随症状", ("accompanying", "radiation")),
         ("既往史/危险因素", "history_risk"),
         ("用药史", "medication"),
         ("过敏史", "allergy"),
@@ -320,7 +538,7 @@ def _history_criteria(max_score: float, ctx: dict[str, Any]) -> list[dict[str, A
             max_score * 0.4,
             max_score * 0.4 * chief_score_ratio,
             chief_ok,
-            _history_evidence("已覆盖", chief_met, chief_items, ctx, slot_hits, slot_total),
+            _history_evidence("已覆盖", chief_met, chief_items, ctx),
             _history_deduction("主诉/起病时间/症状细节采集不足", chief_met, chief_items),
             "病例标准答案要求围绕主诉和症状变化进行聚焦问诊。",
             "至少确认起病时间、部位、性质、程度和变化趋势。",
@@ -332,7 +550,7 @@ def _history_criteria(max_score: float, ctx: dict[str, Any]) -> list[dict[str, A
             max_score * 0.35,
             max_score * 0.35 * broad_score_ratio,
             broad_ok,
-            _history_evidence("已覆盖", broad_met, broad_items, ctx, slot_hits, slot_total),
+            _history_evidence("已覆盖", broad_met, broad_items, ctx),
             _history_deduction("病史覆盖不完整", broad_met, broad_items, missed),
             "ESI/CTAS/MTS等分诊框架均要求用症状和危险因素判断紧急程度。",
             "补问伴随症状、既往史、用药史、过敏史和特殊人群信息。",
@@ -344,7 +562,7 @@ def _history_criteria(max_score: float, ctx: dict[str, Any]) -> list[dict[str, A
             max_score * 0.25,
             max_score * 0.25 * change_score_ratio,
             change_ok,
-            _history_evidence("已覆盖", change_met, change_items, ctx, slot_hits, slot_total),
+            _history_evidence("已覆盖", change_met, change_items, ctx),
             _history_deduction("未充分确认症状变化或危险因素", change_met, change_items),
             "动态病例尤其需要关注症状是否加重；高危病例需同时核实相关危险背景。",
             "把“是否加重、诱因、是否伴随冷汗/头晕/放射痛/气短、既往高危背景”等作为固定追问。",
@@ -390,10 +608,10 @@ def _case_has_group(slots: list[dict[str, Any]], group: str) -> bool:
     return False
 
 
-def _history_evidence(prefix: str, met: list[str], items: list[tuple[str, Any]], ctx: dict[str, Any], slot_hits: int, slot_total: int) -> str:
+def _history_evidence(prefix: str, met: list[str], items: list[tuple[str, Any]], ctx: dict[str, Any]) -> str:
     missing = _missing_history_labels(met, items)
     covered = "、".join(met) if met else "无"
-    message = f"{prefix}: {covered}；问诊{ctx['question_count']}次，关键病史证据{slot_hits}/{slot_total}项"
+    message = f"{prefix}: {covered}；初始问诊{ctx['question_count']}次，本评分项覆盖{len(met)}/{len(items)}个要点"
     if missing:
         message += f"；缺少: {'、'.join(missing)}"
     return message
@@ -413,8 +631,8 @@ def _missing_history_labels(met: list[str], items: list[tuple[str, Any]]) -> lis
 
 
 def _vitals_criteria(max_score: float, ctx: dict[str, Any]) -> list[dict[str, Any]]:
-    measured = ctx["measured"]
-    measured_canonical = ctx["measured_canonical"]
+    measured = ctx["initial_measured"]
+    measured_canonical = ctx["initial_measured_canonical"]
     required = ctx["required_measurements"]
     required_ids = {_canonical_vital(m["id"]) for m in required}
     missing_required = [m["label"] for m in required if _canonical_vital(m["id"]) not in measured_canonical][:6]
@@ -438,12 +656,50 @@ def _risk_criteria(max_score: float, ctx: dict[str, Any]) -> list[dict[str, Any]
     hits = ctx["rule_result"].get("rule_hits") or []
     under = bool(ctx["rule_result"].get("under_triage"))
     red_flags = ctx["red_flags"]
-    reasoned = bool(ctx.get("triage_reason", "").strip())
-    red_flag_met = bool(red_flags and (hits or ctx["question_count"] >= 2 or reasoned)) or not red_flags
-    recognized = bool(hits) or ctx["recognized_deterioration"]
+    evidence = build_feedback_evidence(
+        ctx["case"],
+        ctx["initial_record"],
+        list(ctx["initial_disclosed_slots"]),
+        list(ctx["initial_measured"]),
+        include_patient=False,
+    )
+    covered_red_flags = evidence.get("covered_red_flags") or []
+    missed_red_flags = filter_missed_red_flags(
+        red_flags,
+        ctx["initial_record"],
+        list(ctx["initial_measured"]),
+        include_patient=False,
+    )
+    red_flag_ratio = max(0.0, 1.0 - len(missed_red_flags) / max(len(red_flags), 1)) if red_flags else 1.0
+    reason_groups = detect_record_groups({"triage_reason": ctx.get("initial_triage_reason", "")})
+    reason_specific = bool(reason_groups.intersection({
+        "accompanying", "history_risk", "severity", "symptom_change", "low_bp_shock", "spo2_hypoxia",
+    }))
+    recognized = bool(hits) and reason_specific
+    partial_recognition = bool(hits) and not under and bool(ctx["initial_measured_canonical"])
+    no_configured_risk = not hits and not red_flags
+    rule_score = (
+        max_score * 0.45
+        if recognized or no_configured_risk
+        else max_score * 0.22
+        if partial_recognition
+        else 0
+    )
+    red_flag_met = red_flag_ratio >= 0.8
     return [
-        _criterion("rule_hits", "识别规则引擎命中的高危线索", max_score * 0.45, max_score * 0.45 if hits else 0, bool(hits), _rule_hit_evidence(hits), "未形成可追溯的高危规则命中证据", "系统以病例标准答案和规则引擎判定高危信号，LLM不参与自由判分。", "问诊和测量后主动归纳冷汗、放射痛、低氧、血压下降、意识改变等红旗。", "risk"),
-        _criterion("red_flags", "覆盖病例红旗信号", max_score * 0.35, max_score * 0.35 if red_flag_met else max_score * 0.15 if red_flags else max_score * 0.35, red_flag_met, (f"病例红旗: {', '.join(red_flags[:5])}" + (f"；分诊理由: {ctx['triage_reason'][:60]}" if reasoned else "")) if red_flags else "本病例未配置额外红旗", "未充分追问或识别病例红旗信号", "胸痛、卒中、休克、低氧、孕产妇/儿童等高危线索应提升分诊警觉。", "在训练界面的分诊理由/高危信号记录中写明关键红旗。", "risk"),
+        _criterion("rule_hits", "识别规则引擎命中的高危线索", max_score * 0.45, rule_score, recognized or no_configured_risk, (f"学员已记录高危依据；{_rule_hit_evidence(hits)}" if recognized else f"规则命中存在，但学员未形成明确识别证据；{_rule_hit_evidence(hits)}") if hits else "本病例未命中额外高危规则", "规则命中只说明病例存在风险，未见学员在分诊理由、复评或处置中明确识别", "系统以病例标准答案和规则引擎判定高危事实；学员得分仍须来自自己的问诊、测量、判断与记录。", "问诊和测量后主动归纳冷汗、放射痛、低氧、血压下降、意识改变等红旗。", "risk"),
+        _criterion(
+            "red_flags",
+            "覆盖病例红旗信号",
+            max_score * 0.35,
+            max_score * 0.35 * red_flag_ratio,
+            red_flag_met,
+            f"已覆盖红旗: {', '.join(covered_red_flags[:5]) or '无'}；未覆盖: {', '.join(missed_red_flags[:5]) or '无'}",
+            f"未充分追问、测量或记录: {', '.join(missed_red_flags[:5])}" if missed_red_flags else "",
+            "胸痛、卒中、休克、低氧、孕产妇/儿童等高危线索应提升分诊警觉。",
+            f"在分诊理由/高危信号记录中明确写入: {', '.join(missed_red_flags[:5])}" if missed_red_flags else "",
+            "risk",
+        ),
         _criterion("avoid_undertriage", "避免低估分诊风险", max_score * 0.2, 0 if under else max_score * 0.2, not under, "规则引擎未提示低估分诊" if not under else "规则引擎提示存在低估分诊", "存在低估分诊风险", "五级分诊系统的核心安全目标之一是减少低估分诊。", "若高危信号存在，分诊等级不能低于规则最低等级。", "risk"),
     ]
 
@@ -465,18 +721,21 @@ def _triage_level_criteria(max_score: float, ctx: dict[str, Any]) -> list[dict[s
 
 
 def _disposition_criteria(max_score: float, ctx: dict[str, Any]) -> list[dict[str, Any]]:
-    area = (ctx["final_decision"] or {}).get("area") or ctx["record"].get("final_zone_selected")
-    final_level = (ctx["final_decision"] or {}).get("level") or ctx["record"].get("final_level_selected")
-    area_ok = _area_matches_standard(area, ctx["standard_final_area"], final_level)
-    area_consistent = _level_area_consistent(final_level, area)
-    final_disposition = ctx["record"].get("final_disposition") or []
-    notified = _doctor_notified(ctx, timely=ctx["deterioration"])
-    needs_notify = ctx["deterioration"] or _level_rank(ctx["standard_final_level"]) <= 2
-    noted = bool(ctx.get("triage_reason")) or bool(ctx["notes"])
+    initial = ctx["init_decision"] or {}
+    area = initial.get("area")
+    initial_level = initial.get("level")
+    area_ok = _area_matches_standard(area, ctx["standard_initial_area"], initial_level)
+    area_consistent = _level_area_consistent(initial_level, area)
+    initial_disposition = initial.get("disposition") or []
+    notified = _initial_doctor_notified(ctx)
+    needs_notify = _level_rank(ctx["standard_initial_level"]) <= 2
+    noted = bool(initial.get("reason") or initial.get("note"))
+    reassessment_planned = selected_reassessment_interval(ctx["record"]) is not None
+    waiting_safe = bool(initial_disposition or noted or reassessment_planned)
     return [
-        _criterion("area", "就诊区域与分诊等级匹配", max_score * 0.45, max_score * 0.45 if (area_ok and area_consistent) else max_score * 0.18 if area_ok else 0, area_ok and area_consistent, f"学员区域: {area or '未记录'}；标准区域: {ctx['standard_final_area'] or '未配置'}；等级: {final_level or '未记录'}", "区域安排与病例标准或所选等级不一致", "区域安排应与分诊等级和病情风险匹配；Ⅰ级不能安排黄区或绿区候诊。", "Ⅰ级进入红区/抢救区；Ⅱ级胸痛等高危病例进入红区或专病绿色通道/优先处置区，避免写成普通绿区。", "disposition"),
-        _criterion("notify", "需要时通知医生或启动优先流程", max_score * 0.35, max_score * 0.35 if (not needs_notify or notified) else 0, (not needs_notify or notified), "已通知医生/勾选通知" if notified else "未见通知医生记录", "高危或恶化后未通知医生", "危重化、低氧、休克趋势、心源性胸痛风险等应及时通知医生。", "在分诊处置中明确记录通知医生和区域调整。", "disposition"),
-        _criterion("waiting_safety", "等待安排与安全观察", max_score * 0.2, max_score * 0.2 if ctx["init_decision"] or final_disposition or noted else 0, bool(ctx["init_decision"] or final_disposition or noted), "已有分诊决策/处置/记录说明" if (ctx["init_decision"] or final_disposition or noted) else "未见处置或记录说明", "缺少等待或处置安排记录", "候诊患者应有安全观察和复评计划。", "在处置勾选或记录说明中写明候诊观察、复评时间和异常报告要求。", "disposition"),
+        _criterion("area", "初始就诊区域与分诊等级匹配", max_score * 0.45, max_score * 0.45 if (area_ok and area_consistent) else max_score * 0.18 if area_ok else 0, area_ok and area_consistent, f"学员初始区域: {area or '未记录'}；标准初始区域: {ctx['standard_initial_area'] or '未配置'}；初始等级: {initial_level or '未记录'}", "初始区域安排与病例标准或所选等级不一致", "初始区域安排应与初始分诊等级和病情风险匹配，不能用最终升级后的区域反向补分。", "Ⅱ级胸痛等高危病例初始应进入红区或专病绿色通道/优先处置区。", "disposition"),
+        _criterion("notify", "初始高危时通知医生或启动优先流程", max_score * 0.35, max_score * 0.35 if (not needs_notify or notified) else 0, (not needs_notify or notified), "初始决策已通知医生/勾选通知" if notified else "初始阶段未见通知医生记录", "初始高危处置未通知医生或未启动优先流程", "初始已达到Ⅰ/Ⅱ级高危标准时，应在初始处置阶段及时建立升级链路。", "在初始分诊处置中明确记录通知医生或启动专病优先流程。", "disposition"),
+        _criterion("waiting_safety", "初始等待安排与安全观察", max_score * 0.2, max_score * 0.2 if waiting_safe else 0, waiting_safe, f"初始处置: {', '.join(map(str, initial_disposition)) or '未记录'}；复评计划: {'已设置' if reassessment_planned else '未设置'}" if waiting_safe else "未见初始处置、候诊观察或复评计划", "缺少初始等待或安全观察安排记录", "候诊患者应在初始分诊后形成可追溯的观察、复评或优先处置计划。", "在初始处置中选择监护/候诊观察并设置合理复评时间，必要时记录异常报告要求。", "disposition"),
     ]
 
 
@@ -534,30 +793,31 @@ def _safety_management_criteria(max_score: float, ctx: dict[str, Any]) -> list[d
 
 
 def _reassessment_time_criteria(max_score: float, ctx: dict[str, Any]) -> list[dict[str, Any]]:
-    init = ctx["init_decision"] or {}
-    minutes = init.get("reassessment_minutes")
+    minutes = selected_reassessment_interval(ctx["record"])
     set_any = isinstance(minutes, int) and minutes > 0
     expected_max = _expected_reassessment_minutes(ctx)
     reasonable = set_any and minutes <= expected_max
     partially_reasonable = set_any and minutes <= max(30, expected_max)
-    on_time = bool(ctx["state"].get("reassessment_on_time")) or (
+    reassessment_performed = has_reassessment_evidence(ctx["record"], _deterioration_minute(ctx))
+    on_time = reassessment_performed and (bool(ctx["state"].get("reassessment_on_time")) or (
         bool(ctx["state"].get("reassessment_completed")) and not bool(ctx["state"].get("reassessment_overdue"))
-    )
+    ))
     needs_reassessment = ctx["is_dynamic_case"] and (
         ctx["deterioration"] or _level_rank(ctx["standard_initial_level"]) <= 3
     )
     return [
         _criterion("set_interval", "初始分诊后设置复评时间", max_score * 0.45, max_score * 0.45 if set_any else 0, set_any, f"设置复评: {minutes}分钟" if set_any else "未设置复评时间", "未设置复评时间", "III级候诊患者应设置短时间复评，症状变化应提前复评。", "初始分诊为III级或动态病例时设置30分钟内复评。", "reassessment_time"),
         _criterion("reasonable_interval", "复评间隔合理", max_score * 0.3, max_score * 0.3 if (not needs_reassessment or reasonable) else max_score * 0.15 if partially_reasonable else 0, (not needs_reassessment or reasonable), f"复评间隔{minutes}分钟；本病例建议不超过{expected_max}分钟" if set_any else f"无复评间隔；本病例建议不超过{expected_max}分钟", "复评间隔过长或未按病例标准等级设置", "ATS/CTAS类时间敏感分诊框架强调按紧急程度控制等待和复评。", "按病例标准等级设置复评，Ⅱ级或高危胸痛通常需更短时间内复评/优先处置，而不是按学员误选等级放宽。", "reassessment_time"),
-        _criterion("on_time", "按时或提前复评", max_score * 0.25, max_score * 0.25 if (not needs_reassessment or on_time or ctx["reassessment_decisions"]) else 0, (not needs_reassessment or on_time or bool(ctx["reassessment_decisions"])), "已有复评记录" if ctx["reassessment_decisions"] else "未见复评记录", "未按复评要求完成候诊复评", "患者候诊期间状态变化后应重新评估。", "到达复评时间或症状加重时立即复评。", "reassessment_time"),
+        _criterion("on_time", "按时或提前复评", max_score * 0.25, max_score * 0.25 if (not needs_reassessment or on_time) else 0, (not needs_reassessment or on_time), "已有恶化后真实复评证据" if on_time else "未见恶化后问诊、观察或复测证据", "未按复评要求完成候诊复评", "患者候诊期间状态变化后应重新评估；仅在提交时改写最终等级不等同于完成复评。", "到达复评时间或症状加重时立即复评。", "reassessment_time"),
     ]
 
 
 def _reassessment_content_criteria(max_score: float, ctx: dict[str, Any]) -> list[dict[str, Any]]:
-    reassessed = "reassess" in ctx["action_types"] or bool(ctx["reassessment_decisions"])
+    deterioration_minute = _deterioration_minute(ctx)
+    reassessed = has_reassessment_evidence(ctx["record"], deterioration_minute)
     recheck_quality = _recheck_quality(ctx)
     remeasured = recheck_quality >= 0.8
-    symptom_review = reassessed or ctx["question_count"] >= 2
+    symptom_review = has_symptom_reassessment_evidence(ctx["record"], deterioration_minute)
     return [
         _criterion("perform_reassessment", "执行候诊复评", max_score * 0.35, max_score * 0.35 if reassessed else 0, reassessed, "已记录复评动作" if reassessed else "未记录复评动作", "未执行候诊复评", "动态病例评分强调过程复评，而不只看最终等级。", "主动点击复评并记录症状变化。", "reassessment_content"),
         _criterion("remeasure_vitals", "复评时重新测量关键生命体征", max_score * 0.4, max_score * 0.4 * recheck_quality, remeasured, _recheck_evidence(ctx, recheck_quality), "复评后未完整重新测量关键生命体征", "病情变化后应复测客观指标，识别趋势恶化。", "复评时至少复测 HR、BP、RR、SpO2、NRS/疼痛评分，必要时加意识与皮肤灌注。", "reassessment_content"),
@@ -582,14 +842,49 @@ def _deterioration_upgrade_criteria(max_score: float, ctx: dict[str, Any]) -> li
 
 
 def _communication_criteria(max_score: float, ctx: dict[str, Any]) -> list[dict[str, Any]]:
-    noted = "record_note" in ctx["action_types"] or bool(ctx["notes"]) or bool(ctx.get("triage_reason"))
-    explained = ctx["question_count"] > 0 or bool(ctx["record"].get("messages"))
-    decision_recorded = bool(ctx["triage_decisions"]) or bool(ctx["record"].get("final_level_selected"))
+    noted = "record_note" in ctx["action_types"] or bool(ctx["notes"]) or (
+        not ctx["is_dynamic_case"] and bool(ctx.get("triage_reason"))
+    )
+    urgent_static = not ctx["is_dynamic_case"] and _level_rank(ctx["standard_final_level"]) <= 2
+    explained = _has_urgent_explanation(ctx["record"]) if urgent_static else _has_waiting_explanation(ctx["record"])
+    decision_recorded = bool(ctx["init_decision"]) and (
+        not ctx["is_dynamic_case"]
+        or not ctx["deterioration"]
+        or bool(ctx["reassessment_decisions"])
+    )
+    explanation_label = "说明优先处置与后续安排" if urgent_static else "向患者解释等待/复评安排"
+    explanation_evidence = (
+        "已记录优先处置、通知医生或持续监护说明" if urgent_static and explained
+        else "仅有普通问诊，未见优先处置与交接说明" if urgent_static
+        else "已记录候诊、复评或异常报告告知" if explained
+        else "仅有普通问诊，未见候诊/复评安全告知"
+    )
     return [
-        _criterion("explain_waiting", "向患者解释等待/复评安排", max_score * 0.3, max_score * 0.3 if explained else 0, explained, "有对话记录" if explained else "未见沟通记录", "缺少等待或复评说明", "护理教育训练要求记录沟通和等待安全告知。", "提交前记录已告知患者症状加重及时报告。", "communication"),
+        _criterion("explain_waiting", explanation_label, max_score * 0.3, max_score * 0.3 if explained else 0, explained, explanation_evidence, "缺少优先处置说明" if urgent_static else "缺少等待或复评说明", "高危患者应说明优先处置与交接安排；候诊患者应记录等待安全告知。", "记录已安排优先处置、通知医生和持续监护。" if urgent_static else "提交前记录已告知患者症状加重及时报告。", "communication"),
         _criterion("record_note", "记录复评和重新分诊说明", max_score * 0.4, max_score * 0.4 if noted else 0, noted, "已有记录说明" if noted else "未保存记录说明", "未记录病情变化或重新分诊结果", "严重遗漏记录会影响交接和患者安全追溯。", "记录复评时间、生命体征、分诊等级变化和通知医生情况。", "communication"),
         _criterion("decision_trace", "分诊决策可追溯", max_score * 0.3, max_score * 0.3 if decision_recorded else 0, decision_recorded, "已有分诊决策记录" if decision_recorded else "未见分诊决策记录", "分诊决策缺少可追溯记录", "训练报告必须能追溯到学员操作和评分依据。", "确保初始分诊和复评分诊分别保存。", "communication"),
     ]
+
+
+WAITING_EXPLANATION_RE = re.compile(
+    r"(请|需要|安排|先).{0,10}(候诊|等待|复评|再评估|再测)"
+    r"|(\d+\s*分钟|稍后|一会儿).{0,8}(复评|再看|再测)"
+    r"|(如果|一旦|有).{0,10}(加重|变化|头晕|冷汗|气短).{0,12}(告诉|报告|叫|说)"
+)
+
+URGENT_EXPLANATION_RE = re.compile(
+    r"(立即|优先|尽快|马上).{0,12}(处置|评估|检查|红区|抢救|诊区)"
+    r"|(通知|联系|报告).{0,8}(医生|团队)"
+    r"|(持续|严密).{0,8}(监护|观察)"
+)
+
+
+def _has_waiting_explanation(record: dict[str, Any]) -> bool:
+    return bool(WAITING_EXPLANATION_RE.search(collect_record_text(record, include_patient=False)))
+
+
+def _has_urgent_explanation(record: dict[str, Any]) -> bool:
+    return bool(URGENT_EXPLANATION_RE.search(collect_record_text(record, include_patient=False)))
 
 
 def _criterion(
@@ -607,6 +902,7 @@ def _criterion(
 ) -> dict[str, Any]:
     score = round(max(0, min(score, max_score)), 2)
     max_score = round(max_score, 2)
+    has_loss = score < max_score - 0.01
     return {
         "id": cid,
         "label": label,
@@ -614,14 +910,14 @@ def _criterion(
         "max": max_score,
         "max_score": max_score,
         "met": bool(met),
-        "status": "complete" if met and score >= max_score * 0.8 else "partial" if score > 0 else "missed",
+        "status": "complete" if not has_loss else "partial" if score > 0 else "missed",
         "warning": warning,
         "evidence": evidence,
-        "deduction_reason": "" if met else deduction_reason,
-        "missed_reason": "" if met else deduction_reason,
+        "deduction_reason": deduction_reason if has_loss else "",
+        "missed_reason": deduction_reason if has_loss else "",
         "standard_basis": standard_basis,
         "international_reference": _international_reference(reference_key),
-        "improvement": improvement if not met else "",
+        "improvement": improvement if has_loss else "",
         "teaching_point": improvement,
     }
 
@@ -675,10 +971,19 @@ def _score_status(score: float, max_score: float) -> str:
 
 
 def _dimension_summary(name: str, score: float, max_score: float, criteria: list[dict[str, Any]]) -> str:
-    missed = [c["label"] for c in criteria if c.get("deduction_reason")]
-    if not missed:
+    reasons = []
+    for criterion in criteria:
+        if not criterion.get("deduction_reason"):
+            continue
+        reason = str(criterion.get("deduction_reason") or "").strip()
+        label = str(criterion.get("label") or "").strip()
+        if not reason:
+            continue
+        reasons.append(reason if label in reason else f"{label}: {reason}" if label else reason)
+    reasons = _unique_texts(reasons)
+    if not reasons:
         return f"{name}完成度较好，得分{score:g}/{max_score:g}。"
-    return f"{name}扣{max_score - score:g}分，主要问题: " + "、".join(missed[:3])
+    return f"{name}扣{max_score - score:g}分，主要问题: " + "；".join(reasons[:3])
 
 
 def _dimension_basis(kind: str, ctx: dict[str, Any]) -> str:
@@ -734,20 +1039,7 @@ def _required_measurements(case_data: dict[str, Any]) -> list[dict[str, str]]:
 
 
 def _red_flags(case_data: dict[str, Any]) -> list[str]:
-    flags: list[str] = []
-    for value in (
-        case_data.get("red_flags") or [],
-        case_data.get("feedback", {}).get("key_red_flag") or [],
-        case_data.get("dynamic_feedback", {}).get("key_red_flag") or [],
-    ):
-        if isinstance(value, list):
-            flags.extend(str(v) for v in value if v)
-        elif value:
-            flags.append(str(value))
-    for state in case_data.get("patient_states") or []:
-        for signal in state.get("risk_signals") or []:
-            flags.append(str(signal))
-    return list(dict.fromkeys(flags))[:8]
+    return collect_case_red_flags(case_data, limit=8)
 
 
 def _missed_slot_labels(slots: list[dict[str, Any]], disclosed: set[str], limit: int) -> list[str]:
@@ -808,6 +1100,26 @@ def _doctor_notified(ctx: dict[str, Any], timely: bool = False) -> bool:
     return False
 
 
+def _initial_doctor_notified(ctx: dict[str, Any]) -> bool:
+    initial = ctx.get("init_decision") or {}
+    if initial.get("notify_doctor"):
+        return True
+    if any(_has_notify_marker(item) for item in initial.get("disposition") or []):
+        return True
+    init_minute = _action_minute(initial)
+    if any(
+        item.get("simulation_minute") is not None
+        and _action_minute(item) <= init_minute
+        for item in ctx.get("notification_events") or []
+    ):
+        return True
+    for action in ctx.get("initial_actions") or []:
+        detail = action.get("detail") if isinstance(action.get("detail"), dict) else {}
+        if action.get("action_type") == "notify_doctor" or detail.get("notify_doctor"):
+            return True
+    return False
+
+
 def _has_notify_marker(value: Any) -> bool:
     text = str(value or "").lower()
     return "notify_doctor" in text or "通知医生" in text or "通知医师" in text or "医生" in text
@@ -829,7 +1141,7 @@ def _deterioration_minute(ctx: dict[str, Any]) -> int | None:
                 minutes.append(int(event.get("scheduled_minute") or 0))
             except (TypeError, ValueError):
                 pass
-    return min(minutes) if minutes else None
+    return max(minutes) if minutes else None
 
 
 def _action_minute(action: dict[str, Any]) -> int:

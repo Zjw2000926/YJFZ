@@ -1,0 +1,209 @@
+.patient-observation-stage {
+  flex: 0 0 auto;
+  min-width: 0;
+  margin: 12px 16px;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #ffffff;
+  color: #111827;
+  animation: patient-stage-enter 320ms ease-out both;
+}
+
+.patient-observation-stage.is-embedded { margin: 0; border: 0; border-radius: 0; }
+
+.patient-stage-header {
+  min-height: 52px;
+  padding: 9px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border-bottom: 1px solid #e5e7eb;
+  background: #f8fafc;
+}
+
+.patient-stage-kicker { color: #047857; font-size: 0.68rem; font-weight: 800; }
+.patient-stage-title { margin-top: 2px; font-size: 0.82rem; font-weight: 700; }
+
+.patient-stage-time {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: 0 0 auto;
+  color: #1d4ed8;
+  font-size: 0.72rem;
+  font-weight: 750;
+}
+
+.patient-stage-scene {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(300px, 1.35fr) minmax(220px, 0.65fr);
+  align-items: stretch;
+  background: #eef2f3;
+  overflow: hidden;
+}
+
+.patient-stage-media {
+  position: relative;
+  min-width: 0;
+  min-height: 220px;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-right: 1px solid #cbd5e1;
+  background: #e7eff0;
+}
+
+.patient-case-picture,
+.patient-case-gif,
+.patient-stage-fallback {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.patient-case-gif {
+  object-fit: cover;
+  object-position: center;
+  background: #e7eff0;
+}
+
+.patient-stage-fallback { position: relative; overflow: hidden; }
+.patient-gif-response-indicator {
+  position: absolute;
+  z-index: 5;
+  right: 10px;
+  top: 10px;
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border: 1px solid #93c5fd;
+  border-radius: 50%;
+  color: #1d4ed8;
+  background: rgba(239, 246, 255, 0.94);
+  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.16);
+  animation: patient-voice-pulse 1.1s ease-in-out infinite;
+}
+
+.patient-stage-room { position: absolute; inset: 0; pointer-events: none; }
+.patient-stage-wall-line { position: absolute; left: 0; right: 0; top: 58%; height: 1px; background: #cbd5e1; }
+.patient-stage-door { position: absolute; left: 18px; top: 20px; width: 58px; height: 92px; border: 2px solid #94a3b8; background: #dbeafe; }
+.patient-stage-floor { position: absolute; left: 0; right: 0; bottom: 0; height: 42%; background: #e2e8f0; }
+
+.patient-figure {
+  position: relative;
+  z-index: 1;
+  width: 150px;
+  min-height: 190px;
+  margin: 12px auto 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #334155;
+  transform-origin: 50% 75%;
+}
+
+.patient-figure > svg:not(.patient-chair) { position: relative; z-index: 3; fill: rgba(255, 255, 255, 0.5); }
+.patient-chair { position: absolute; z-index: 1; left: 31px; bottom: 12px; color: #0f766e; }
+
+.patient-breathing-halo {
+  position: absolute;
+  z-index: 2;
+  left: 51px;
+  top: 68px;
+  width: 50px;
+  height: 64px;
+  border: 1px solid rgba(14, 116, 144, 0.38);
+  border-radius: 50%;
+  animation: patient-breathe-regular 2.7s ease-in-out infinite;
+}
+
+.breathing-rapid .patient-breathing-halo { animation: patient-breathe-rapid 1.25s ease-in-out infinite; border-color: rgba(217, 119, 6, 0.55); }
+.breathing-labored .patient-breathing-halo { animation: patient-breathe-labored 0.9s ease-in-out infinite; border-color: rgba(185, 28, 28, 0.56); }
+.movement-restless { animation: patient-restless 1.7s ease-in-out infinite; }
+.movement-weak, .pose-supported_sitting { transform: rotate(5deg) translateY(5px); }
+.pose-guarding_abdomen { transform: rotate(4deg) translateY(3px); }
+.pose-clutching_chest, .pose-tripod { transform: rotate(7deg) translateY(2px); }
+.pose-lying { transform: rotate(72deg) scale(0.88); }
+.skin-pale > svg:not(.patient-chair) { color: #64748b; fill: rgba(248, 250, 252, 0.92); }
+.skin-flushed > svg:not(.patient-chair) { color: #9f1239; fill: rgba(255, 228, 230, 0.76); }
+.skin-cyanotic > svg:not(.patient-chair) { color: #4338ca; fill: rgba(224, 231, 255, 0.8); }
+
+.patient-sweat { position: absolute; z-index: 4; right: 22px; top: 31px; color: #0284c7; animation: patient-sweat-pulse 1.6s ease-in-out infinite; }
+.sweat-marked { transform: scale(1.18); color: #0369a1; }
+.patient-breath-indicator { position: absolute; z-index: 4; right: 3px; top: 75px; color: #b45309; animation: patient-breath-drift 1.1s ease-out infinite; }
+.patient-voice-indicator { position: absolute; z-index: 4; right: 12px; top: 48px; width: 30px; height: 30px; display: flex; align-items: center; justify-content: center; border: 1px solid #93c5fd; border-radius: 50%; color: #1d4ed8; background: rgba(239, 246, 255, 0.94); animation: patient-voice-pulse 1.1s ease-in-out infinite; }
+.patient-observation-stage.is-responding .patient-figure > svg:not(.patient-chair) { animation: patient-speaking-posture 1.7s ease-in-out infinite; }
+
+.patient-stage-observation {
+  min-width: 0;
+  position: relative;
+  z-index: 2;
+  align-self: center;
+  margin: 18px;
+  padding: 12px;
+  border-left: 3px solid #0f766e;
+  background: rgba(255, 255, 255, 0.9);
+}
+
+.patient-stage-summary { font-size: 0.8rem; line-height: 1.55; font-weight: 650; }
+.patient-stage-cues { margin-top: 9px; display: flex; flex-wrap: wrap; gap: 5px; }
+.patient-stage-cues span { padding: 3px 6px; border: 1px solid #d1d5db; border-radius: 4px; background: #ffffff; color: #475569; font-size: 0.67rem; }
+
+.patient-stage-footer {
+  min-height: 34px;
+  padding: 6px 10px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  border-top: 1px solid #e5e7eb;
+  background: #ffffff;
+  color: #475569;
+  font-size: 0.68rem;
+}
+
+.patient-stage-footer span { display: inline-flex; align-items: center; gap: 4px; }
+.patient-response-status { margin-left: auto; color: #1d4ed8; font-weight: 700; }
+.skin-swatch { width: 10px; height: 10px; border: 1px solid #94a3b8; border-radius: 50%; background: #f1f5f9; }
+.skin-swatch.skin-pale { background: #ffffff; }
+.skin-swatch.skin-flushed { background: #fecdd3; }
+.skin-swatch.skin-cyanotic { background: #c7d2fe; }
+
+@keyframes patient-stage-enter { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes patient-breathe-regular { 0%, 100% { transform: scale(0.96); opacity: 0.42; } 50% { transform: scale(1.04); opacity: 0.72; } }
+@keyframes patient-breathe-rapid { 0%, 100% { transform: scale(0.93); opacity: 0.4; } 50% { transform: scale(1.07); opacity: 0.82; } }
+@keyframes patient-breathe-labored { 0%, 100% { transform: scale(0.9, 0.95); opacity: 0.38; } 45% { transform: scale(1.1, 1.05); opacity: 0.9; } }
+@keyframes patient-restless { 0%, 100% { transform: rotate(-2deg) translateX(-2px); } 50% { transform: rotate(3deg) translateX(3px); } }
+@keyframes patient-sweat-pulse { 0%, 100% { opacity: 0.45; transform: translateY(-2px); } 50% { opacity: 1; transform: translateY(3px); } }
+@keyframes patient-breath-drift { from { opacity: 0.8; transform: translateX(-2px); } to { opacity: 0; transform: translateX(10px); } }
+@keyframes patient-voice-pulse { 0%, 100% { opacity: 0.55; transform: scale(0.92); } 50% { opacity: 1; transform: scale(1.06); } }
+@keyframes patient-speaking-posture { 0%, 100% { translate: 0 0; } 50% { translate: 0 -1px; } }
+
+@media (max-width: 760px) {
+  .patient-observation-stage { margin: 8px 10px; }
+  .patient-stage-header { align-items: flex-start; }
+  .patient-stage-scene { grid-template-columns: minmax(0, 1fr); }
+  .patient-stage-media { min-height: 0; border-right: 0; border-bottom: 1px solid #cbd5e1; }
+  .patient-figure { width: 124px; transform: scale(0.9); margin: 4px auto 0; }
+  .patient-stage-observation { margin: 10px; padding: 9px; }
+  .patient-stage-summary { font-size: 0.74rem; }
+  .patient-stage-cues span { font-size: 0.63rem; }
+  .patient-stage-footer { gap: 7px; }
+}
+
+@media (max-width: 480px) {
+  .patient-stage-header { flex-wrap: wrap; }
+  .patient-stage-time { width: 100%; }
+  .patient-stage-scene { grid-template-columns: 1fr; min-height: 0; }
+  .patient-figure { min-height: 150px; margin: 0 auto; transform: scale(0.82); }
+  .patient-stage-observation { margin: 9px; }
+  .patient-stage-footer { align-items: flex-start; }
+  .patient-response-status { width: 100%; margin-left: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .patient-observation-stage, .patient-figure, .patient-breathing-halo, .patient-sweat, .patient-breath-indicator, .patient-voice-indicator, .patient-gif-response-indicator { animation: none !important; }
+}

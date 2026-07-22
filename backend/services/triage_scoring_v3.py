@@ -79,7 +79,7 @@ def score_triage_v3(record: dict, case_data: dict) -> dict:
     }
     total = sum(d["score"] for d in detail.values())
     total = max(0, min(100, total))
-    missed_required = filter_missed_slots(case_data, record, disclosed)
+    missed_required = filter_missed_slots(case_data, record, disclosed, include_patient=False)
 
     if rule_dict.get("severe_error_triggered"):
         ps = "fail"
@@ -109,7 +109,7 @@ def score_triage_v3(record: dict, case_data: dict) -> dict:
             "explanations": rule_dict.get("explanations", []),
             "missed_required_questions": missed_required,
             "feedback_version": FEEDBACK_EVIDENCE_VERSION,
-            "feedback_evidence": build_feedback_evidence(case_data, record, disclosed, measured),
+            "feedback_evidence": build_feedback_evidence(case_data, record, disclosed, measured, include_patient=False),
             "process_evidence": {
                 "disclosed_slot_count": len(disclosed),
                 "intent_event_count": intent_count,

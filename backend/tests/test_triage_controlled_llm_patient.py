@@ -77,3 +77,25 @@ def test_llm_prompt_is_grounded_to_allowed_slot_facts(monkeypatch):
     assert "绿区" not in allowed_info
     assert "根据病例资料回答" not in allowed_info
     assert captured["kwargs"]["temperature"] == 0.68
+
+
+def test_inline_llm_reply_strips_english_case_field_labels(monkeypatch):
+    monkeypatch.setenv("TRIAGE_USE_LLM", "true")
+
+    async def fake_call_llm(messages, **kwargs):
+        return "chief_complaint: 胸口疼，symptom_description: 刚才搬东西后开始疼。"
+
+    monkeypatch.setattr("services.triage_llm_patient.call_llm", fake_call_llm)
+
+    from services.triage_patient_dialogue import generate_triage_patient_reply
+
+    result = asyncio.run(generate_triage_patient_reply(
+        _case(),
+        {"disclosed_slots": [], "messages": [], "variant_id": "default"},
+        "什么时候开始疼的？",
+    ))
+
+    assert result["reply_mode"] == "slot_llm"
+    assert "chief_complaint" not in result["content"]
+    assert "symptom_description" not in result["content"]
+    assert "胸口" in result["content"] or "搬东西" in result["content"]

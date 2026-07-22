@@ -57,7 +57,7 @@
         "运动和高",
         "温暴露时"
       ],
-      "answer": "“跑完步后头晕，小腿一直抽筋。”"
+      "answer": "大太阳底下跑了差不多一个钟头，刚停下没多久就开始晕。"
     },
     {
       "id": "q_002",
@@ -66,7 +66,7 @@
         "饮水和出",
         "汗情况"
       ],
-      "answer": "“跑完步后头晕，小腿一直抽筋。”"
+      "answer": "汗出得特别多，衣服都湿透了，中间就喝了几口水。"
     },
     {
       "id": "q_003",
@@ -86,7 +86,7 @@
         "胸闷或呼",
         "吸困难"
       ],
-      "answer": "根据病例资料回答。"
+      "answer": "有点恶心，没吐；胸口不闷，喘气还顺。"
     },
     {
       "id": "q_005",
@@ -94,7 +94,7 @@
       "keywords": [
         "尿量和尿"
       ],
-      "answer": "“跑完步后头晕，小腿一直抽筋。”"
+      "answer": "跑完到现在还没尿过，之前的尿有点黄，没见发深发红。"
     },
     {
       "id": "q_006",
@@ -105,7 +105,7 @@
         "用药或类",
         "似发作"
       ],
-      "answer": "普通成人"
+      "answer": "心脏肾脏都没查出过毛病，以前训练也没这么难受过。"
     },
     {
       "id": "q_007",
@@ -432,7 +432,7 @@
           "ask_onset_time"
         ],
         "answer_facts": [
-          "刚才开始的，大概十来分钟。"
+          "大太阳底下跑了差不多一个钟头，刚停下没多久就开始晕。"
         ],
         "is_required": true,
         "score_tags": [
@@ -447,7 +447,7 @@
           "ask_chief_complaint"
         ],
         "answer_facts": [
-          "没有特别的其他不舒服。"
+          "汗出得特别多，衣服都湿透了，中间就喝了几口水。"
         ],
         "is_required": true,
         "score_tags": [
@@ -462,7 +462,7 @@
           "ask_consciousness"
         ],
         "answer_facts": [
-          "意识清楚。"
+          "腿是抽筋，人没抽过去，也没晕倒，脑子是清楚的。"
         ],
         "is_required": true,
         "score_tags": [
@@ -477,7 +477,7 @@
           "ask_breathing"
         ],
         "answer_facts": [
-          "按压和活动时更痛，安静不动稍好。"
+          "有点恶心，没吐；胸口不闷，喘气还顺。"
         ],
         "is_required": true,
         "score_tags": [
@@ -492,7 +492,7 @@
           "ask_chief_complaint"
         ],
         "answer_facts": [
-          "这个我说不太清楚。"
+          "跑完到现在还没尿过，之前的尿有点黄，没见发深发红。"
         ],
         "is_required": true,
         "score_tags": [
@@ -507,7 +507,7 @@
           "ask_onset_time"
         ],
         "answer_facts": [
-          "普通成人"
+          "心脏肾脏都没查出过毛病，以前训练也没这么难受过。"
         ],
         "is_required": true,
         "score_tags": [
@@ -522,7 +522,7 @@
           "ask_consciousness"
         ],
         "answer_facts": [
-          "意识清楚。"
+          "没吃感冒药安眠药那些，提神的饮料也没喝。"
         ],
         "is_required": true,
         "score_tags": [
@@ -1018,21 +1018,12 @@
     "correct_points": "识别高温运动后头晕、痉挛和心率增快需要Ⅲ级观察。",
     "risk_if_missed": "漏问意识改变、抽搐、饮水尿量和高温暴露，会低估热相关急症 进展。",
     "key_red_flag": "意识改变、体温快速升高、低血压、抽搐、持续呕吐或尿量减少。",
-    "reason_for_triage_level": "初始无意识障碍和高热危象，为Ⅲ级；动态出现意识恍惚和体温升高后升 级。",
+    "reason_for_triage_level": "初始无意识障碍和高热危象，为Ⅲ级；动态出现意识恍惚和体温升高后升级。",
     "correct_triage_logic": "高温不适病例必须反复看体温、意识、循环和脱水。",
     "recommended_remediation": [
       "热相关疾病分诊",
       "动态复评",
-      "脱水和意识评估",
-      "十二",
-      "输出限制 不要写治疗处方",
-      "不要写药物剂量",
-      "不要把病例写成医生诊断题",
-      "不要让虚拟患者一开始暴露所有关键信息",
-      "不要省略评分细则",
-      "不要使用真实患者隐私信息",
-      "不要让评分标准过于笼统",
-      "本病例可以直接录入系统病例库"
+      "脱水和意识评估"
     ]
   },
   "review_status": {
@@ -1177,7 +1168,8 @@
         "scheduled_minute": 20,
         "event_description": "头晕加重，HR 122次/分，BP 98/60 mmHg，仍清醒，GCS 15分。",
         "visible_to_student": true,
-        "student_prompt": "请关注患者病情变化"
+        "student_prompt": "请关注患者病情变化",
+        "patient_state_id": "T20_event_1"
       },
       {
         "event_id": "event_002",
@@ -1194,7 +1186,8 @@
         "event_description": "出现短暂意识恍惚，GCS 14分，体温升至39.4℃，皮肤灼热，呕吐一次。",
         "visible_to_student": true,
         "student_prompt": "请关注患者病情变化",
-        "severe_error_code": "NO_REASSESS_AFTER_WORSENING"
+        "severe_error_code": "NO_REASSESS_AFTER_WORSENING",
+        "patient_state_id": "T35_event_2"
       }
     ],
     "reassessment_required_items": [

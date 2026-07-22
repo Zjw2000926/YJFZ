@@ -4,11 +4,12 @@
 后续切换数据库时优先替换这里，而不是改训练引擎。
 """
 
-import json, os, time, uuid
+import json, os, uuid
 from datetime import datetime, timedelta, timezone
 from html import escape
 
 from config import TRIAGE_RUNTIME_DATA_DIR
+from services.runtime_json_store import load_json, save_json
 
 BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # 运行时数据（cohorts/tasks/reviews/versions — 必须可写）
@@ -26,21 +27,10 @@ def _now():
     return datetime.now(timezone.utc).isoformat()
 
 def _load(fpath):
-    if not os.path.exists(fpath): return []
-    with open(fpath, encoding="utf-8") as f: return json.load(f)
+    return load_json(fpath, default=[], expected_type=list)
 
 def _save(fpath, data):
-    os.makedirs(os.path.dirname(fpath), exist_ok=True)
-    tmp = f"{fpath}.{os.getpid()}.{uuid.uuid4().hex}.tmp"
-    with open(tmp, "w", encoding="utf-8") as f: json.dump(data, f, ensure_ascii=False, indent=2)
-    for attempt in range(5):
-        try:
-            os.replace(tmp, fpath)  # 原子替换，防止并发损坏
-            return
-        except PermissionError:
-            if attempt == 4:
-                raise
-            time.sleep(0.05 * (attempt + 1))
+    save_json(fpath, data, expected_type=list)
 
 
 def _student_member(user_id, user_name):
@@ -173,12 +163,12 @@ def create_task(title, cohort_id, mode, case_ids, created_by, **kw):
          "case_ids": case_ids,
          "teacher_id": created_by,
          "time_limit_minutes":kw.get("time_limit_minutes",8),
-         "attempt_limit": kw.get("attempt_limit", 1 if mode == "exam" else 99),
+         "attempt_limit": kw.get("attempt_limit", 1 if mode in ("exam", "osce") else 99),
          "allow_hints":kw.get("allow_hints",mode=="practice"),
-         "allow_retry":kw.get("allow_retry",mode!="exam"),
+         "allow_retry":kw.get("allow_retry",mode not in ("exam", "osce")),
          "score_released": kw.get("score_released", mode == "practice"),
          "show_feedback_immediately":kw.get("show_feedback_immediately",mode=="practice"),
-         "show_standard_answer": kw.get("show_standard_answer", False if mode == "exam" else kw.get("show_feedback_immediately", True)),
+         "show_standard_answer": kw.get("show_standard_answer", False if mode in ("exam", "osce") else kw.get("show_feedback_immediately", True)),
          "results_released_at": kw.get("results_released_at"),
          "results_release_note": kw.get("results_release_note", ""),
          "randomize_case_order": kw.get("randomize_case_order", False),
@@ -234,6 +224,43 @@ def assign_task(task_id, user_id, user_name, case_ids):
     return None
 
 # ── Case Reviews ──
+def _case_library_review(case_id):
+    try:
+        from services.triage_repository import get_case
+        case = get_case(case_id)
+    except Exception:
+        case = None
+
+    review_status = case.get("review_status", {}) if isinstance(case, dict) else {}
+    if not isinstance(review_status, dict):
+        review_status = {}
+
+    approved = (
+        review_status.get("approved_for_training") is True
+        or review_status.get("status") == "approved"
+    )
+    if approved:
+        return {
+            "case_id": case_id,
+            "status": "approved",
+            "comment": review_status.get("comment", "") or "病例库标记为已审核通过",
+            "review_comments": review_status.get("review_comments", "") or review_status.get("comment", "") or "",
+            "reviewer_id": review_status.get("reviewer_id") or "case_library",
+            "reviewed_at": review_status.get("reviewed_at"),
+            "source": "case_library",
+        }
+
+    return {
+        "case_id": case_id,
+        "status": review_status.get("status", "draft"),
+        "comment": review_status.get("comment", ""),
+        "review_comments": review_status.get("review_comments", "") or review_status.get("comment", ""),
+        "reviewer_id": review_status.get("reviewer_id"),
+        "reviewed_at": review_status.get("reviewed_at"),
+        "source": "case_library",
+    }
+
+
 def list_reviews(): return _load(REVIEWS_FILE)
 def review_case(case_id, reviewer_id, status, comment=""):
     if status not in REVIEW_STATUSES:
@@ -254,14 +281,7 @@ def review_case(case_id, reviewer_id, status, comment=""):
 def get_case_review(case_id):
     reviews = _load(REVIEWS_FILE)
     relevant = [r for r in reviews if r["case_id"]==case_id]
-    return relevant[-1] if relevant else {
-        "case_id": case_id,
-        "status": "draft",
-        "comment": "",
-        "review_comments": "",
-        "reviewer_id": None,
-        "reviewed_at": None,
-    }
+    return relevant[-1] if relevant else _case_library_review(case_id)
 
 
 def get_case_review_status(case_id):
@@ -442,6 +462,99 @@ def _as_list(value):
     return [value]
 
 
+_VALUE_LABELS = {
+    "notify_doctor": "通知医生",
+    "activate_green_channel": "启动绿色通道",
+    "upgrade_notify_doctor": "立即升级处理并通知医生",
+    "complete_no_reassessment": "完成分诊，无需复评",
+    "wait_observe": "安排候诊观察",
+    "waiting_observation": "安排候诊观察",
+    "reassess_5min": "5分钟后复评",
+    "reassess_10min": "10分钟后复评",
+    "reassess_15min": "15分钟后复评",
+    "reassess_30min": "30分钟后复评",
+    "reassess_5m": "5分钟后复评",
+    "reassess_10m": "10分钟后复评",
+    "reassess_15m": "15分钟后复评",
+    "reassess_30m": "30分钟后复评",
+    "measure_again": "立即再次测量生命体征",
+    "remeasure_vitals": "立即再次测量生命体征",
+    "history_followup": "继续补充关键病史",
+    "continue_history": "继续补充关键病史",
+    "other_management": "其他处理措施",
+    "temperature_c": "体温",
+    "temperature": "体温",
+    "heart_rate_bpm": "心率",
+    "heart_rate": "心率",
+    "respiratory_rate_bpm": "呼吸频率",
+    "respiratory_rate": "呼吸频率",
+    "blood_pressure": "血压",
+    "blood_pressure_systolic": "收缩压",
+    "blood_pressure_diastolic": "舒张压",
+    "systolic_bp_mmhg": "收缩压",
+    "diastolic_bp_mmhg": "舒张压",
+    "spo2_percent": "SpO2",
+    "spo2": "SpO2",
+    "pain_score": "疼痛评分",
+    "consciousness": "意识",
+    "gcs_score": "GCS",
+    "gcs": "GCS",
+    "blood_glucose_mmol_l": "血糖",
+    "blood_glucose": "血糖",
+    "skin_perfusion": "皮肤灌注",
+    "breathing_effort": "呼吸状态",
+    "mental_status": "精神/意识状态",
+    "general_appearance": "整体外观",
+    "mobility": "行动能力",
+    "other_assessments": "其他评估",
+    "history_items": "病史项目",
+    "focused_history": "聚焦病史",
+    "initial": "初始分诊",
+    "reassessment": "复评分诊",
+    "practice": "练习",
+    "exam": "考核",
+    "osce": "OSCE",
+    "final_submit": "最终提交",
+    "follow_up_panel": "候诊复评面板",
+    "training_page": "训练页面",
+    "after_initial_triage": "初始分诊后",
+    "student_selected_follow_up": "学员选择后续管理",
+    "teacher_review": "教师复核",
+    "in_progress": "进行中",
+    "submitted": "已提交",
+    "scored": "已评分",
+    "completed": "已完成",
+    "enter": "患者到达",
+    "waiting": "候诊观察",
+    "deterioration": "病情变化",
+    "reassessment_due": "到达复评时间",
+    "critical_change": "危急变化",
+    "case_end": "病例结束",
+    "NOT_STARTED": "未开始",
+    "ARRIVAL": "患者到达",
+    "FIRST_LOOK": "第一眼评估",
+    "HISTORY_TAKING": "聚焦问诊",
+    "INITIAL_VITALS": "初始生命体征",
+    "INITIAL_TRIAGE": "初始分诊",
+    "WAITING": "候诊观察",
+    "REASSESSMENT_DUE": "到达复评时间",
+    "DETERIORATED": "病情恶化",
+    "REASSESSMENT": "复评",
+    "RE_TRIAGE": "重新分诊",
+    "FINAL_DISPOSITION": "最终处置",
+    "COMPLETED": "已完成",
+}
+
+
+def _label_value(value):
+    text = str(value)
+    if text.startswith("required_measurements."):
+        return f"病例要求测量：{_label_value(text.split('.')[-1])}"
+    if text.startswith("dialogue_slots."):
+        return f"病例问诊信息：{_label_value(text.split('.')[-1])}"
+    return _VALUE_LABELS.get(text, text)
+
+
 def _safe(value, default="—"):
     if value is None or value == "":
         return default
@@ -452,7 +565,37 @@ def _safe(value, default="—"):
     text = str(value)
     if text.startswith(("blob:", "data:")):
         return "<span class='muted'>已上传附件/图片</span>"
-    return escape(text)
+    return escape(_label_value(text))
+
+
+def _detail_value_text(value, parent_key=""):
+    """Turn action payload values into report-friendly text instead of debug JSON."""
+    if value is None or value == "":
+        return "—"
+    if isinstance(value, bool):
+        return "是" if value else "否"
+    if isinstance(value, (list, tuple)):
+        return "、".join(_detail_value_text(item, parent_key) for item in value if item not in (None, "")) or "—"
+    if isinstance(value, dict):
+        label = value.get("label")
+        if not label and value.get("id"):
+            label = _label_value(value.get("id"))
+        if label or "value" in value:
+            display_label = label or "记录项"
+            display_value = value.get("value")
+            parts = [str(display_label)]
+            if display_value not in (None, ""):
+                parts.append(str(display_value))
+            if value.get("is_abnormal") is True:
+                parts.append("异常")
+            return "：".join(parts[:2]) + (f"（{parts[2]}）" if len(parts) > 2 else "")
+        nested = []
+        for key, item in value.items():
+            if item in (None, ""):
+                continue
+            nested.append(f"{_label_detail_key(str(key))}: {_detail_value_text(item, str(key))}")
+        return "；".join(nested) or "—"
+    return _label_value(value)
 
 
 def _format_time(value):
@@ -514,6 +657,41 @@ def _render_basic_info(rd, title):
 <div class='subblock'><b>严重错误代码：</b>{severe_codes}</div>"""
 
 
+def _render_assessment_provenance(rd):
+    provenance = rd.get("assessment_provenance") or (rd.get("timeline_report") or {}).get("assessment_provenance") or {}
+    if not isinstance(provenance, dict) or not provenance:
+        return "<h2>评估版本与依据</h2><p class='muted'>该历史记录创建于版本追溯功能启用前。</p>"
+    case = provenance.get("case") or {}
+    rubric = provenance.get("rubric") or {}
+    rule_set = provenance.get("rule_set") or {}
+    scoring = provenance.get("scoring") or {}
+    reference_set = provenance.get("reference_set") or {}
+    reference_rows = "".join(
+        f"<tr><td>{_safe(item.get('organization'))}</td><td>{_safe(item.get('title'))}</td>"
+        f"<td>{_safe(item.get('edition'))}</td><td>{_safe(item.get('published'))}</td>"
+        f"<td>{_safe(item.get('url'))}</td></tr>"
+        for item in reference_set.get("references", [])
+        if isinstance(item, dict)
+    )
+    references = (
+        f"<table class='small'><tr><th>机构</th><th>资料</th><th>版本</th><th>发布日期</th><th>来源</th></tr>{reference_rows}</table>"
+        if reference_rows else "<p class='muted'>未记录外部参考资料。</p>"
+    )
+    return f"""
+<h2>评估版本与依据</h2>
+<table class='small'>
+  <tr><th>病例来源版本</th><td>{_safe(case.get('source_version'))}</td><th>病例结构版本</th><td>{_safe(case.get('schema_version'))}</td></tr>
+  <tr><th>病例内容哈希</th><td colspan='3'>{_safe(case.get('content_sha256'))}</td></tr>
+  <tr><th>病例审核状态</th><td>{_safe(case.get('review_status'))}</td><th>专家已审核</th><td>{_yes_no(case.get('expert_reviewed'))}</td></tr>
+  <tr><th>评分引擎</th><td>{_safe(scoring.get('scoring_version'))}</td><th>评分解释</th><td>{_safe(scoring.get('score_explanation_version'))}</td></tr>
+  <tr><th>评分量表</th><td>{_safe(rubric.get('id'))} / {_safe(scoring.get('rubric_version') or rubric.get('version'))}</td><th>规则集</th><td>{_safe(scoring.get('rule_set_version') or rule_set.get('version'))}</td></tr>
+  <tr><th>应用版本</th><td>{_safe(provenance.get('app_version'))}</td><th>患者对话提示版本</th><td>{_safe(provenance.get('patient_prompt_version'))}</td></tr>
+</table>
+<p class='notice'>{_safe(reference_set.get('scope_note'))}</p>
+{references}
+"""
+
+
 def _render_decision_comparison(rd):
     standard = rd.get("standard_answer") or {}
     timeline_report = rd.get("timeline_report") or {}
@@ -553,25 +731,44 @@ def _render_decision_comparison(rd):
 
 def _action_detail(detail):
     if isinstance(detail, dict):
-        return "；".join(f"{escape(_label_detail_key(str(k)))}: {_safe(v)}" for k, v in detail.items()) or "—"
-    return _safe(detail)
+        return "；".join(
+            f"{escape(_label_detail_key(str(k)))}: {escape(_detail_value_text(v, str(k)))}"
+            for k, v in detail.items()
+            if v not in (None, "") and str(k) not in {"reply_mode", "matched_slots", "matched_intents"}
+        ) or "—"
+    return escape(_detail_value_text(detail))
 
 
 def _label_action_type(action_type):
     labels = {
+        "ask_question": "问诊",
+        "message": "问诊对话",
+        "patient_reply": "患者回复",
         "measure_vitals": "测量生命体征",
+        "measure_vital": "测量生命体征",
         "observe_patient": "第一眼观察",
         "initial_triage": "初始分诊",
+        "set_reassessment_time": "设置复评时间",
+        "follow_up_decision": "记录候诊/复评决策",
+        "reassessment_decision": "复评分诊决策",
         "reassess": "候诊复评",
         "upgrade_triage": "重新/升级分诊",
         "notify_doctor": "通知医生",
         "record_note": "记录说明",
+        "save_notes": "保存记录说明",
         "submit": "提交病例",
+        "final_triage": "最终分诊",
+        "complete_case": "完成病例",
         "submit_disposition": "提交处置安排",
         "record_triage_reason": "记录分诊理由",
         "select_level": "选择分诊等级",
         "select_zone": "选择就诊区域",
         "advance_time": "推进时间",
+        "time_elapsed": "模拟时间推进",
+        "time_elapsed_without_reassessment": "复评逾期提示",
+        "follow_up_state_observed": "候诊状态更新",
+        "record_disposition": "记录处置安排",
+        "retriage_without_reassessment_evidence": "缺少复评证据的重新分诊",
     }
     return labels.get(str(action_type or ""), str(action_type or "—"))
 
@@ -580,20 +777,55 @@ def _label_detail_key(key):
     labels = {
         "ids": "测量项目",
         "measurement_ids": "测量项目",
+        "observation_ids": "观察项目",
+        "observations": "观察结果",
         "canonical_items": "标准化项目",
         "result": "结果",
+        "results": "结果",
+        "values": "测量结果",
+        "payload": "操作内容",
+        "detail": "操作内容",
         "minute": "模拟分钟",
+        "simulation_minute": "模拟分钟",
+        "new_minute": "推进至模拟分钟",
         "level": "分诊等级",
+        "selected_level": "选择等级",
+        "selected_triage_level": "选择等级",
         "zone": "就诊区域",
+        "selected_zone": "选择区域",
         "area": "就诊区域",
+        "selected_area": "选择区域",
         "from_level": "原等级",
         "to_level": "新等级",
         "notify_doctor": "通知医生",
+        "activate_green_channel": "启动绿色通道",
+        "selected_option": "选择的后续管理",
+        "option_id": "选项",
+        "selected_time": "复评时间",
+        "reassessment_minutes": "复评时间",
+        "reassessment_interval": "复评间隔",
+        "decision_type": "决策类型",
+        "student_reason": "学员理由",
         "reason": "理由",
         "note": "记录说明",
         "disposition": "处置安排",
         "content": "内容",
+        "matched_slots": "匹配的问诊要点",
+        "matched_intents": "识别的问诊主题",
+        "scheduled_reassessment_minute": "计划复评节点",
+        "selected_interval_minutes": "复评间隔",
+        "question": "学员问题",
+        "answer": "患者回答",
+        "message": "消息内容",
+        "case_id": "病例编号",
+        "task_id": "任务编号",
+        "record_id": "记录编号",
+        "source": "来源",
         "blood_pressure": "血压",
+        "blood_pressure_systolic": "收缩压",
+        "blood_pressure_diastolic": "舒张压",
+        "systolic_bp_mmhg": "收缩压",
+        "diastolic_bp_mmhg": "舒张压",
         "heart_rate": "心率",
         "heart_rate_bpm": "心率",
         "respiratory_rate": "呼吸频率",
@@ -620,11 +852,11 @@ def _render_training_overview(rd):
     vital_logs = timeline_report.get("vital_measurement_log") or timeline_report.get("vital_sign_timeline") or []
 
     node_rows = "".join(
-        f"<tr><td>{_safe(node.get('label') or ('T' + str(node.get('minute', ''))))}</td><td>{_safe(node.get('minute'))}</td><td>{_safe(node.get('event'))}</td><td>{_safe(node.get('stage') or node.get('patient_state_id'))}</td><td>{_safe(node.get('student_action'))}</td></tr>"
+        f"<tr><td>{_safe(node.get('label') or ('T' + str(node.get('minute', ''))))}</td><td>{_safe(node.get('minute'))}</td><td>{_safe(node.get('event'))}</td><td>{_safe(_label_value(node.get('stage') or node.get('patient_state_id') or ''))}</td><td>{_safe(node.get('student_action'))}</td></tr>"
         for node in nodes
     )
     action_rows = "".join(
-        f"<tr><td>{_safe(action.get('minute') if action.get('minute') is not None else action.get('simulation_minute'))}</td><td>{_safe(_label_action_type(action.get('action_type')))}</td><td>{_action_detail(action.get('detail') or action.get('payload'))}</td><td>{_yes_no(action.get('is_correct'), '正确', '不正确')}</td><td>{_safe(action.get('feedback'))}</td></tr>"
+        f"<tr><td>{_safe(action.get('minute') if action.get('minute') is not None else action.get('simulation_minute'))}</td><td>{_safe(_label_action_type(action.get('action_type') or action.get('type')))}</td><td>{_action_detail(action.get('detail') or action.get('payload'))}</td><td>{_yes_no(action.get('is_correct'), '正确', '不正确')}</td><td>{_safe(action.get('feedback'))}</td></tr>"
         for action in actions
     )
     vital_rows = ""
@@ -634,7 +866,7 @@ def _render_training_overview(rd):
 
     state_events = timeline_state.get("timeline_events") or timeline_state.get("system_events") or []
     state_rows = "".join(
-        f"<tr><td>{_safe(ev.get('scheduled_minute') if ev.get('scheduled_minute') is not None else ev.get('simulation_minute'))}</td><td>{_safe(ev.get('event_type'))}</td><td>{_safe(ev.get('patient_expression') or ev.get('event_description') or ev.get('detail'))}</td></tr>"
+        f"<tr><td>{_safe(ev.get('scheduled_minute') if ev.get('scheduled_minute') is not None else ev.get('simulation_minute'))}</td><td>{_safe(_label_value(ev.get('event_type') or ''))}</td><td>{_safe(ev.get('patient_expression') or ev.get('event_description') or ev.get('detail'))}</td></tr>"
         for ev in state_events
     )
     status = f"""
@@ -658,8 +890,25 @@ def _render_training_overview(rd):
     return html
 
 
+def _criterion_status_label(criterion):
+    status = str((criterion or {}).get("status") or "")
+    if status == "complete":
+        return "完成"
+    if status == "partial":
+        return "部分完成"
+    if status == "missed":
+        return "未完成"
+    score = float((criterion or {}).get("score") or 0)
+    maximum = float((criterion or {}).get("max_score") or (criterion or {}).get("max") or 0)
+    if maximum > 0 and score >= maximum - 0.01:
+        return "完成"
+    if score > 0:
+        return "部分完成"
+    return "未完成"
+
+
 def _render_score_detail(rd):
-    detail = rd.get("score_detail") or {}
+    detail = rd.get("score_detail") or rd.get("detail_scores") or {}
     if not detail:
         return "<h2>分项评分</h2><p class='muted'>暂无分项评分。</p>"
     sections = []
@@ -671,7 +920,7 @@ def _render_score_detail(rd):
         def _criterion_table(criteria, empty_text):
             rows = ""
             for c in criteria:
-                status = "完成" if c.get("met") else "未完成"
+                status = _criterion_status_label(c)
                 rows += f"""
 <tr>
   <td>{_safe(c.get('label') or c.get('id'))}</td>
@@ -722,7 +971,7 @@ def _render_evidence_detail(rd):
 <tr>
   <td>{_safe(item.get('criterion') or item.get('dimension'))}</td>
   <td>{_score_cell(item.get('score', 0), item.get('max_score') or item.get('max'))}</td>
-  <td>{_yes_no(item.get('met'), '已完成', '未完成')}</td>
+  <td>{_safe(_criterion_status_label(item))}</td>
   <td>{_html_list(item.get('evidence'), '无')}</td>
   <td>{_safe(item.get('missed_reason'))}</td>
   <td>{_safe(item.get('teaching_point'))}</td>
@@ -740,21 +989,91 @@ def _render_evidence_detail(rd):
     return html
 
 
+def _render_competency_debrief(rd):
+    debrief = rd.get("competency_debrief") or (rd.get("timeline_report") or {}).get("competency_debrief") or {}
+    if not isinstance(debrief, dict) or not debrief:
+        return "<h2>胜任力复盘与迁移</h2><p class='muted'>该历史记录尚未生成胜任力复盘。</p>"
+    dimension_rows = "".join(
+        f"<tr><td>{_safe(item.get('label'))}</td><td>{_score_cell(item.get('score'), item.get('max_score'))}</td>"
+        f"<td>{_safe(item.get('status_label'))}</td><td>{_html_list(item.get('deductions'), '无')}</td></tr>"
+        for item in debrief.get("dimensions", [])
+        if isinstance(item, dict)
+    )
+    prompt_rows = "".join(
+        f"<li>{_safe(item.get('question'))}</li>"
+        for item in debrief.get("reflection_prompts", [])
+        if isinstance(item, dict) and item.get("question")
+    )
+    transfer_rows = "".join(
+        f"<tr><td>{_safe(item.get('focus'))}</td><td>{_safe(item.get('practice_action'))}</td><td>{_safe(item.get('success_evidence'))}</td></tr>"
+        for item in debrief.get("transfer_plan", [])
+        if isinstance(item, dict)
+    )
+    return f"""
+<h2>胜任力复盘与迁移</h2>
+<table class='small'><tr><th>能力维度</th><th>得分</th><th>形成性判断</th><th>本次扣分证据</th></tr>{dimension_rows}</table>
+<div class='subblock'><b>安全门槛：</b>{_safe(debrief.get('safety_gate_note'))}</div>
+<h3>反思问题</h3><ul>{prompt_rows or '<li>暂无额外反思问题。</li>'}</ul>
+<h3>跨病例迁移计划</h3>
+<table class='small'><tr><th>训练重点</th><th>下一病例中的行动</th><th>达标证据</th></tr>{transfer_rows}</table>
+<p class='notice'>{_safe(debrief.get('interpretation_note'))}</p>
+"""
+
+
+def _report_item_key(value):
+    return "".join(
+        char.lower() for char in str(value or "")
+        if char.isalnum() or "\u4e00" <= char <= "\u9fff"
+    )
+
+
+def _semantic_dedupe_report_items(items, limit=20):
+    """Remove exact and contained duplicates while keeping the fuller reason."""
+    result = []
+    for raw in _as_list(items):
+        text = str(raw or "").strip()
+        key = _report_item_key(text)
+        if not key:
+            continue
+        skip = False
+        remove_indexes = []
+        for index, existing in enumerate(result):
+            existing_key = _report_item_key(existing)
+            if key == existing_key or (len(key) >= 4 and key in existing_key):
+                skip = True
+                break
+            if len(existing_key) >= 4 and existing_key in key:
+                remove_indexes.append(index)
+        if skip:
+            continue
+        for index in reversed(remove_indexes):
+            result.pop(index)
+        result.append(text)
+        if len(result) >= limit:
+            break
+    return result
+
+
 def _render_feedback(rd):
     feedback = rd.get("feedback") or {}
     evidence = feedback.get("feedback_evidence") or {}
-    missed_items = (
+    missed_items = _semantic_dedupe_report_items(
         _as_list(feedback.get("missed_required_questions"))
         + _as_list(feedback.get("missed_measurements"))
         + _as_list(feedback.get("missed_red_flags"))
         + _as_list(feedback.get("missed_content"))
         + _derive_missed_from_scores(rd)
     )
-    remediation = feedback.get("recommended_remediation") or feedback.get("next_practice_focus") or _derive_improvements_from_scores(rd)
+    remediation = _semantic_dedupe_report_items(
+        feedback.get("recommended_remediation")
+        or feedback.get("next_practice_focus")
+        or _derive_improvements_from_scores(rd),
+        limit=12,
+    )
     return f"""
 <h2>专家反馈</h2>
 <div class='feedback-grid'>
-  <div><h3>正确点</h3>{_html_list(feedback.get('correct_points') or feedback.get('strengths'), '无')}</div>
+  <div><h3>正确点</h3>{_html_list(_semantic_dedupe_report_items(feedback.get('correct_points') or feedback.get('strengths'), 12), '无')}</div>
   <div><h3>正确分诊依据</h3><p>{_safe(feedback.get('reason_for_triage_level'))}</p></div>
   <div><h3>漏掉后的风险</h3>{_html_list(feedback.get('risk_if_missed'), '无')}</div>
   <div><h3>关键高危信号</h3>{_html_list(feedback.get('key_red_flag'), '无')}</div>
@@ -779,11 +1098,19 @@ def _render_dialogue(rd):
 
 
 def _render_raw_actions(rd):
-    actions = rd.get("actions") or []
+    timeline_report = rd.get("timeline_report") or {}
+    actions = (
+        rd.get("actions")
+        or rd.get("student_actions")
+        or rd.get("action_logs")
+        or timeline_report.get("action_timeline")
+        or timeline_report.get("student_actions")
+        or []
+    )
     if not actions:
-        return ""
+        return "<h2>原始操作记录</h2><p class='muted'>暂无原始操作记录。</p>"
     rows = "".join(
-        f"<tr><td>{_safe(_format_time(action.get('created_at')))}</td><td>{_safe(_label_action_type(action.get('action_type')))}</td><td>{_action_detail(action.get('payload'))}</td></tr>"
+        f"<tr><td>{_safe(_format_time(action.get('created_at') or action.get('timestamp') or action.get('simulation_minute') or action.get('minute')))}</td><td>{_safe(_label_action_type(action.get('action_type') or action.get('type')))}</td><td>{_action_detail(action.get('payload') or action.get('detail'))}</td></tr>"
         for action in actions
     )
     return f"<h2>原始操作记录</h2><table><tr><th>时间</th><th>操作类型</th><th>内容</th></tr>{rows}</table>"
@@ -797,7 +1124,7 @@ def _derive_missed_from_scores(rd):
         reason = item.get("deduction_reason") or item.get("missed_reason")
         if reason:
             items.append(reason)
-    return list(dict.fromkeys(str(item) for item in items if item))[:12]
+    return _semantic_dedupe_report_items(items, limit=12)
 
 
 def _derive_improvements_from_scores(rd):
@@ -809,7 +1136,7 @@ def _derive_improvements_from_scores(rd):
         improvement = item.get("improvement") or item.get("teaching_point")
         if improvement and (item.get("deduction_reason") or item.get("missed_reason") or item.get("met") is False):
             items.append(improvement)
-    return list(dict.fromkeys(str(item) for item in items if item))[:10]
+    return _semantic_dedupe_report_items(items, limit=10)
 
 
 def _report_section(record, index: int | None = None):
@@ -817,10 +1144,12 @@ def _report_section(record, index: int | None = None):
     title = "预检分诊训练报告" if index is None else f"预检分诊训练报告 #{index}"
     return f"""<section class='report-section'>
 {_render_basic_info(rd, title)}
+{_render_assessment_provenance(rd)}
 {_render_decision_comparison(rd)}
 {_render_training_overview(rd)}
 {_render_score_detail(rd)}
 {_render_evidence_detail(rd)}
+{_render_competency_debrief(rd)}
 {_render_feedback(rd)}
 {_render_dialogue(rd)}
 {_render_raw_actions(rd)}

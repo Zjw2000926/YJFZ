@@ -56,7 +56,7 @@
         "时间和是",
         "否月经延"
       ],
-      "answer": "“右下腹痛，刚才差点晕倒。”"
+      "answer": "上回月经差不多六个星期前了，这次推迟了两个来星期。"
     },
     {
       "id": "q_002",
@@ -65,7 +65,7 @@
         "可能妊娠",
         "或已验孕"
       ],
-      "answer": "“右下腹痛，刚才差点晕倒。”"
+      "answer": "月经推了两个来星期，还没测过，不敢确定是不是怀了。"
     },
     {
       "id": "q_003",
@@ -75,7 +75,7 @@
         "或异常分",
         "泌物"
       ],
-      "answer": "“右下腹痛，刚才差点晕倒。”"
+      "answer": "今天内裤上有一点点褐色的血，量很少，不像平时来月经。"
     },
     {
       "id": "q_004",
@@ -87,7 +87,7 @@
         "性质和是",
         "否加重"
       ],
-      "answer": "“右下腹痛，刚才差点晕倒。”"
+      "answer": "今天下午右边小肚子开始疼的，一阵一阵坠着疼，越来越明显。"
     },
     {
       "id": "q_005",
@@ -426,7 +426,7 @@
           "ask_onset_time"
         ],
         "answer_facts": [
-          "刚才开始的，大概十来分钟。"
+          "上回月经差不多六个星期前了，这次推迟了两个来星期。"
         ],
         "is_required": true,
         "score_tags": [
@@ -441,7 +441,7 @@
           "ask_menstrual_pregnancy"
         ],
         "answer_facts": [
-          "这个我说不太清楚。"
+          "月经推了两个来星期，还没测过，不敢确定是不是怀了。"
         ],
         "is_required": true,
         "score_tags": [
@@ -456,7 +456,7 @@
           "ask_bleeding"
         ],
         "answer_facts": [
-          "这个我说不太清楚。"
+          "今天内裤上有一点点褐色的血，量很少，不像平时来月经。"
         ],
         "is_required": true,
         "score_tags": [
@@ -471,7 +471,7 @@
           "ask_onset_time"
         ],
         "answer_facts": [
-          "刚才开始的，大概十来分钟。"
+          "今天下午右边小肚子开始疼的，一阵一阵坠着疼，越来越明显。"
         ],
         "is_required": true,
         "score_tags": [
@@ -486,7 +486,7 @@
           "ask_accompanying"
         ],
         "answer_facts": [
-          "意识清楚。"
+          "刚才站起来眼前发黑差点晕倒，现在还头晕没力气；肩膀倒不疼。"
         ],
         "is_required": true,
         "score_tags": [
@@ -501,7 +501,7 @@
           "ask_past_history"
         ],
         "answer_facts": [
-          "其他：育龄女性，妊娠可能待确认；学员端初始不显示“孕妇”"
+          "以前没得过宫外孕，妇科病没查出过，肚子也没开过刀。"
         ],
         "is_required": true,
         "score_tags": [
@@ -1027,7 +1027,7 @@
       "阴道流血",
       "近晕厥",
       "生命体征",
-      "分 诊等级",
+      "分诊等级",
       "复评结果"
     ],
     "sbar_handoff": "S：27岁女性，右下腹痛7分，近晕厥。 B：隐私询问后获知月经延迟约2周，妊娠可能待确认。 A：Ⅱ级，HR 108次/分，BP 104/66 mmHg，面色稍白，存在育龄女性腹痛高危风险。 R：妇产相关急症优先评估，5–10分钟复评BP、HR、疼痛和出血情况。"
@@ -1087,7 +1087,8 @@
         "scheduled_minute": 5,
         "event_description": "头晕加重，出汗增多，HR 118次/分，BP 96/60 mmHg。",
         "visible_to_student": true,
-        "student_prompt": "请关注患者病情变化"
+        "student_prompt": "请关注患者病情变化",
+        "patient_state_id": "T5_event_1"
       },
       {
         "event_id": "event_002",
@@ -1104,7 +1105,8 @@
         "scheduled_minute": 10,
         "event_description": "短暂晕厥，BP 82/50 mmHg，面色苍白，末梢湿冷。",
         "visible_to_student": true,
-        "student_prompt": "请关注患者病情变化"
+        "student_prompt": "请关注患者病情变化",
+        "patient_state_id": "T10_event_2"
       }
     ],
     "reassessment_required_items": [
